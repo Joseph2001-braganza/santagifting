@@ -1,0 +1,93 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id                 String              @id @default(cuid())
+  username           String              @unique
+  name               String
+  emailEncrypted     String
+  emailHash          String              @unique
+  emailVerified      Boolean             @default(false)
+  passwordHash       String
+  avatar             String              @default("AB")
+  bio                String              @default("A few little wishes. A little festive magic.")
+  createdAt          DateTime            @default(now())
+  wishlist           Wishlist?
+  sessions           Session[]
+  verificationTokens EmailVerification[]
+}
+
+model Wishlist {
+  id        String         @id @default(cuid())
+  userId    String         @unique
+  user      User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  items     WishlistItem[]
+  updatedAt DateTime       @updatedAt
+}
+
+model WishlistItem {
+  id            String         @id @default(cuid())
+  wishlistId    String
+  wishlist      Wishlist       @relation(fields: [wishlistId], references: [id], onDelete: Cascade)
+  title         String
+  category      String
+  imageUrl      String
+  targetInr     Int
+  fundedInr     Int            @default(0)
+  note          String
+  amazonUrl     String
+  relayCode     String         @unique
+  state         String         @default("ACTIVE")
+  manualLocked  Boolean        @default(false)
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+  contributions Contribution[]
+}
+
+model Contribution {
+  id             String       @id @default(cuid())
+  itemId         String
+  item           WishlistItem @relation(fields: [itemId], references: [id], onDelete: Cascade)
+  receiptHash    String       @unique
+  amountInr      Int
+  senderAlias    String
+  message        String
+  receivedAt     DateTime     @default(now())
+  verifiedByDkim Boolean      @default(true)
+  overfunded     Boolean      @default(false)
+  forwarded      Boolean      @default(false)
+}
+
+model MessageReceipt {
+  hash      String   @id
+  delivered Boolean  @default(false)
+  createdAt DateTime @default(now())
+}
+
+model RejectedEmailLog {
+  id          String   @id @default(cuid())
+  reason      String
+  messageHash String
+  receivedAt  DateTime @default(now())
+}
+
+model Session {
+  id        String   @id @default(cuid())
+  tokenHash String   @unique
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt DateTime
+}
+
+model EmailVerification {
+  tokenHash String   @id
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt DateTime
+}
