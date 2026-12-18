@@ -1,0 +1,45 @@
+# Paid instances: pre-deploy migrations and a non-expiring database.
+# Review current Render prices before approving Blueprint creation.
+services:
+  - type: web
+    name: sleighmail
+    runtime: node
+    region: singapore
+    plan: 0.5c-512mb
+    branch: main
+    buildCommand: npm ci --include=dev && npm run render:build
+    preDeployCommand: npm run render:prepare
+    startCommand: npm run start -- --port $PORT
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: DATABASE_URL
+        fromDatabase:
+          name: sleighmail-db
+          property: connectionString
+      - key: NEXT_PUBLIC_APP_URL
+        sync: false
+      - key: NEXT_PUBLIC_DEV_MODE
+        value: "false"
+      - key: RELAY_LIVE
+        value: "false"
+      - key: EMAIL_ENCRYPTION_KEY
+        sync: false
+      - key: WEBHOOK_SECRET
+        generateValue: true
+      - key: RELAY_DOMAIN
+        value: gifts.giftingsanta.in
+      - key: ALLOWED_AMAZON_DOMAINS
+        value: gc.email.amazon.in,amazon.in,gc.email.amazon.com
+      - key: NEXT_TELEMETRY_DISABLED
+        value: "1"
+
+databases:
+  - name: sleighmail-db
+    region: singapore
+    plan: 0.1c-256mb
+    diskSizeGB: 1
+    databaseName: sleighmail
+    user: sleighmail
+    ipAllowList: []

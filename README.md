@@ -63,3 +63,7 @@ The X studio offers wishlist and milestone copy, 1200×630 and 1080×1350 PNGs, 
 Font packages supply Instrument Serif, Plus Jakarta Sans and JetBrains Mono locally. Layout supports keyboard focus, dialog Escape/focus trapping, accessible controls, reduced motion and mobile views.
 
 Real relay addresses are withheld in development and until `RELAY_LIVE=true` and outgoing email is configured. Set that flag only after verifying the inbound domain, trusted webhook adapter, and end-to-end delivery. The sandbox requires no purchase.
+
+## Render deployment
+
+Use the committed [Render Blueprint and deployment guide](docs/RENDER.md). It provisions a paid Node web service and private PostgreSQL database, applies versioned migrations before deployment, and keeps real gift delivery disabled until the inbound mail integration is verified.

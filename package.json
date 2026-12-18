@@ -12,7 +12,10 @@
     "test": "node --import tsx --test tests/*.test.ts",
     "test:e2e": "playwright test",
     "format": "prettier --write src scripts tests prisma/seed.ts *.json *.ts *.mjs README.md",
-    "format:check": "prettier --check src scripts tests prisma/seed.ts *.json *.ts *.mjs README.md"
+    "format:check": "prettier --check src scripts tests prisma/seed.ts *.json *.ts *.mjs README.md",
+    "render:build": "node scripts/render-build.mjs",
+    "render:prepare": "node scripts/render-prepare.mjs",
+    "db:migrate:deploy": "prisma migrate deploy --schema prisma/schema.postgresql.prisma"
   },
   "dependencies": {
     "@fontsource/instrument-serif": "^5.3.1",

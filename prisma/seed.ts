@@ -5,10 +5,6 @@ import { encrypt, hash, opaqueCode, passwordHash } from "../src/lib/crypto";
 const db = new PrismaClient();
 async function main() {
   if (await db.user.findUnique({ where: { username: "aarav" } })) {
-    await db.user.update({
-      where: { username: "aarav" },
-      data: { emailVerified: true },
-    });
     return;
   }
   const user = await db.user.create({
