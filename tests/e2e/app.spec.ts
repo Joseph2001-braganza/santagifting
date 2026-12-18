@@ -19,10 +19,8 @@ test("featured letter, personal notes, gift drawer and PNG studio work", async (
     .getByRole("button", { name: "Send a gift card", exact: true })
     .click();
   await expect(page.getByRole("dialog")).toBeVisible();
-  await page.getByRole("button", { name: "₹250", exact: true }).click();
-  await page.getByRole("button", { name: "Send ₹250 of joy" }).click();
-  await expect(page.locator(".relay-box")).toContainText(
-    "@gifts.sleighmail.in",
+  await expect(page.getByRole("alert")).toContainText(
+    "Real gift delivery is not enabled",
   );
   await page.getByRole("button", { name: "Close dialog" }).click();
   await page.goto("/aarav");
@@ -60,7 +58,7 @@ test("simulator rejects spoofed mail and accepts real gift; owner controls prote
     .click();
   await expect(page).toHaveURL(/dashboard/);
   await page.getByRole("button", { name: "Gift history", exact: true }).click();
-  await expect(page.getByText("Delivered little kindnesses")).toBeVisible();
+  await expect(page.getByText("Your gift delivery history")).toBeVisible();
 });
 test("mobile layout stays within viewport", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });

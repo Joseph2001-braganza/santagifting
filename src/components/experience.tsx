@@ -13,7 +13,7 @@ import {
 } from "lucide-react";
 import { Footer, Header } from "./header";
 import { SantaHomepage } from "./santa-homepage";
-import { Postcard } from "./postcard";
+import { WishLetter } from "./wish-letter";
 import { GiftDrawer } from "./gift-drawer";
 import { Studio } from "./studio";
 import { Simulator } from "./simulator";
@@ -101,13 +101,13 @@ export function Experience({
     );
   }
   return (
-    <>
-      <Header active="wishlist" />
-      <main>
+    <div className="santa-home santa-wishlist">
+      <Header active="wishlist" festive />
+      <main id="main-content">
         <section className="profile-section">
           <div className="profile-top">
             <Link href="/" className="breadcrumb">
-              THE LITTLE WISHLIST CLUB /{" "}
+              THE CHRISTMAS POST OFFICE /{" "}
               {mode === "dashboard" ? "YOUR POST OFFICE" : "A SPECIAL DELIVERY"}
             </Link>
             <span className="profile-season">
@@ -117,7 +117,9 @@ export function Experience({
           <div className="profile-main">
             <div className="profile-avatar">
               {wishlist.avatar}
-              <span>✦</span>
+              <span>
+                <Mail size={15} />
+              </span>
             </div>
             <div className="profile-copy">
               <div className="profile-handle">
@@ -125,10 +127,10 @@ export function Experience({
               </div>
               <h1>
                 {mode === "dashboard" ? (
-                  "Your little corner of magic."
+                  "Your Christmas post office."
                 ) : (
                   <>
-                    {wishlist.name.split(" ")[0]}’s little <em>wishlist.</em>
+                    {wishlist.name.split(" ")[0]}’s Christmas <em>wishlist.</em>
                   </>
                 )}
               </h1>
@@ -160,7 +162,7 @@ export function Experience({
           <div className="profile-stats">
             <div>
               <b>{money(sum)}</b>
-              <span>OF LITTLE KINDNESSES</span>
+              <span>RECEIVED IN GIFT CARDS</span>
             </div>
             <div>
               <b>{souls}</b>
@@ -175,9 +177,9 @@ export function Experience({
             </div>
             <p>
               <ShieldCheck size={18} />
-              Every gift, Amazon-verified.
+              Amazon.in e-gift cards.
               <br />
-              Every identity, yours to share.
+              Private email delivery.
             </p>
           </div>
         </section>
@@ -188,29 +190,34 @@ export function Experience({
           <div className="section-heading">
             <div>
               <div className="eyebrow section-eyebrow">
-                <span>✦</span> SOME THINGS THAT WOULD MAKE MY DAY
+                <span>
+                  <Mail size={15} />
+                </span>{" "}
+                LETTERS TO SANTA
               </div>
               <h2>
-                The wish <em>collection.</em>
+                Your wish <em>letters.</em>
               </h2>
             </div>
             <span className="collection-count">
-              {wishlist.items.length} LITTLE WISHES, LOTS OF POTENTIAL
+              {wishlist.items.length} LETTERS IN THIS POSTBOX
             </span>
           </div>
           <div className="collection-toolbar">
             <div className="filter-tabs">
               <button
+                aria-pressed={filter === "all"}
                 className={filter === "all" ? "active" : ""}
                 onClick={() => setFilter("all")}
               >
                 All wishes <span>{wishlist.items.length}</span>
               </button>
               <button
+                aria-pressed={filter === "active"}
                 className={filter === "active" ? "active" : ""}
                 onClick={() => setFilter("active")}
               >
-                A little closer{" "}
+                Open wishes{" "}
                 <span>
                   {
                     wishlist.items.filter(
@@ -220,22 +227,23 @@ export function Experience({
                 </span>
               </button>
               <button
+                aria-pressed={filter === "funded"}
                 className={filter === "funded" ? "active" : ""}
                 onClick={() => setFilter("funded")}
               >
-                Wish granted <span>{fulfilled}</span>
+                Granted <span>{fulfilled}</span>
               </button>
             </div>
             <span className="live-updates">
-              <span className="live-dot" /> A LITTLE MORE JOY, LIVE
+              <span className="live-dot" /> FUNDING UPDATES AUTOMATICALLY
             </span>
           </div>
-          <div className="postcard-grid">
+          <div className="christmas-letter-grid">
             {visible.map((item) => (
-              <Postcard
+              <WishLetter
                 key={item.id}
                 item={item}
-                index={wishlist.items.indexOf(item)}
+                wishlist={wishlist}
                 onGift={setGift}
                 onShare={openShare}
               />
@@ -243,10 +251,10 @@ export function Experience({
             {!visible.length && (
               <div className="empty-state">
                 <Mail size={32} />
-                <h3>A little room for possibility.</h3>
+                <h3>Your postbox is waiting.</h3>
                 <p>
                   {mode === "dashboard"
-                    ? "Add your first wish to get the magic started."
+                    ? "Write your first wish to fill your postbox."
                     : "No wishes in this collection just yet."}
                 </p>
               </div>
@@ -255,14 +263,14 @@ export function Experience({
           <div className="collection-footnote">
             <ShieldCheck size={14} />
             <p>
-              Gifts go straight from Amazon to their inbox. We just deliver the
-              magic.
+              Gift cards are purchased on Amazon.in. We forward verified gift
+              emails to the owner’s private inbox.
             </p>
             <span>NO FEES. ALWAYS.</span>
           </div>
         </section>
       </main>
-      <Footer />
+      <Footer festive />
       <GiftDrawer item={gift} onClose={closeGift} />
       <Studio
         open={studio}
@@ -271,7 +279,7 @@ export function Experience({
         item={shareItem}
       />
       {dev && <Simulator wishlist={wishlist} onUpdate={refresh} />}
-    </>
+    </div>
   );
 }
 import { Modal } from "./modal";
@@ -363,7 +371,7 @@ function OwnerControls({
           {history ? "Hide gift history" : "Gift history"} <Mail size={15} />
         </button>
         <button className="btn btn-red" onClick={() => setOpen(true)}>
-          Add a little wish <Plus size={16} />
+          Write a wish <Plus size={16} />
         </button>
       </div>
       <div className="manage-row">
@@ -384,7 +392,7 @@ function OwnerControls({
       {error && <p className="error">{error}</p>}
       {history && (
         <div className="private-history">
-          <h3>Delivered little kindnesses</h3>
+          <h3>Your gift delivery history</h3>
           <p className="muted">
             Verified gifts forwarded to your private inbox. Sandbox deliveries
             use a simulated sink.
@@ -409,7 +417,7 @@ function OwnerControls({
       )}
       <Modal open={open} onClose={close} title="What would make your day?" wide>
         <p className="modal-subtitle">
-          Big or small, every wish deserves a little possibility.
+          Tell your Secret Santas what you’re wishing for and why.
         </p>
         <form onSubmit={add} className="add-form">
           <label className="field">
@@ -419,7 +427,7 @@ function OwnerControls({
               name="title"
               maxLength={90}
               minLength={3}
-              placeholder="A little more click, a little more joy."
+              placeholder="A mechanical keyboard for my desk"
             />
           </label>
           <div className="form-row">
@@ -463,18 +471,18 @@ function OwnerControls({
             />
           </label>
           <label className="field">
-            Why this little wish?
+            Why are you wishing for this?
             <textarea
               required
               name="note"
               maxLength={300}
               minLength={3}
-              placeholder="Tell your Secret Santas a little story…"
+              placeholder="Tell your Secret Santas why this matters to you…"
             />
           </label>
           {error && <p className="error">{error}</p>}
           <button disabled={busy} className="btn btn-red full">
-            {busy ? "Giving your wish a home…" : "Add to my little wishlist"}
+            {busy ? "Posting your wish…" : "Add to my wishlist"}
             <ArrowUpRight size={16} />
           </button>
         </form>

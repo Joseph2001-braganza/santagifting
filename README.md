@@ -61,3 +61,5 @@ Brand configuration lives in `src/lib/config.ts`. Original local vector product 
 The X studio offers wishlist and milestone copy, 1200×630 and 1080×1350 PNGs, image clipboard copying, downloads, and prefilled X intents. Clipboard image support depends on the browser and a secure context; download is always available. Social metadata includes update timestamps. X controls its own card caching, so a changed image URL cannot guarantee immediate re-crawling of the shared page.
 
 Font packages supply Instrument Serif, Plus Jakarta Sans and JetBrains Mono locally. Layout supports keyboard focus, dialog Escape/focus trapping, accessible controls, reduced motion and mobile views.
+
+Real relay addresses are withheld in development and until `RELAY_LIVE=true` and outgoing email is configured. Set that flag only after verifying the inbound domain, trusted webhook adapter, and end-to-end delivery. The sandbox requires no purchase.

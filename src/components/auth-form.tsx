@@ -1,5 +1,4 @@
 "use client";
-import Link from "next/link";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import {
@@ -7,11 +6,10 @@ import {
   FlaskConical,
   LockKeyhole,
   Loader2,
-  Mail,
   ShieldCheck,
-  Sparkles,
 } from "lucide-react";
 import { Header, Footer } from "./header";
+import { IndiaStamp } from "./wish-letter";
 export function AuthForm({
   dev,
   initialLogin,
@@ -51,30 +49,35 @@ export function AuthForm({
     }
   }
   return (
-    <>
-      <Header />
-      <main className="auth-main">
+    <div className="santa-home santa-auth">
+      <Header festive />
+      <main className="auth-main" id="main-content">
         <div className="auth-story">
           <span className="eyebrow section-eyebrow">
-            A LITTLE CORNER OF THE INTERNET, WITH HEART
+            THE CHRISTMAS POST OFFICE
           </span>
           <h1>
-            Your wishes.
-            <br />A little <em>possibility.</em>
+            Every wish starts
+            <br />
+            with <em>a letter.</em>
           </h1>
           <p>
-            Give the little things you’re dreaming of a home.
+            Write your wishlist. Share it with your Secret Santas.
             <br />
-            You never know who might make them come true.
+            Receive Amazon.in e-gift cards in your private inbox.
           </p>
           <div className="auth-envelope">
-            <Mail size={75} strokeWidth={0.8} />
-            <span>
-              TO: SOMEONE LOVELY
-              <br />
-              FROM: A LITTLE MAGIC
-            </span>
-            <div className="auth-seal">✦</div>
+            <div className="auth-envelope-address">
+              <span>
+                TO SANTA
+                <br />
+                VIA SLEIGHMAIL
+              </span>
+              <IndiaStamp />
+            </div>
+            <p>Dear Santa,</p>
+            <span>Here’s what I’m wishing for this Christmas.</span>
+            <img src="/images/santa-mitten.svg" alt="" aria-hidden="true" />
           </div>
           <div className="auth-trust">
             <ShieldCheck size={18} />
@@ -86,14 +89,14 @@ export function AuthForm({
           </div>
         </div>
         <div className="auth-card">
-          <span className="eyebrow">THE LITTLE WISHLIST CLUB</span>
+          <span className="eyebrow">YOUR LETTER STARTS HERE</span>
           <h2>
-            {login ? "Welcome back, dreamer." : "Let’s make a little magic."}
+            {login ? "Welcome back, Santa." : "Write your Christmas wishlist."}
           </h2>
           <p>
             {login
-              ? "Your little corner of joy is waiting."
-              : "A few details, and a world of possibility."}
+              ? "Sign in to your wishlist and your private post office."
+              : "Create your account. Your email stays private."}
           </p>
           {notice && (
             <p className="success-note" role="status">
@@ -171,9 +174,9 @@ export function AuthForm({
               {busy ? (
                 <Loader2 size={17} className="spin" />
               ) : login ? (
-                "Back to my wishes"
+                "Sign in to my wishlist"
               ) : (
-                "Give my wishes a home"
+                "Create my wishlist"
               )}
               <ArrowUpRight size={16} />
             </button>
@@ -196,20 +199,20 @@ export function AuthForm({
             </button>
           )}
           <p className="auth-switch">
-            {login ? "New to a little magic?" : "Already part of the club?"}{" "}
+            {login ? "New to SleighMail?" : "Already have an account?"}{" "}
             <button
               onClick={() => {
                 setLogin(!login);
                 setError("");
               }}
             >
-              {login ? "Make a wish" : "Come on in"}
+              {login ? "Write a wishlist" : "Sign in"}
             </button>
           </p>
           {dev && (
             <>
               <div className="auth-divider">
-                <span>OR TAKE A LITTLE LOOK</span>
+                <span>TRY THE POST OFFICE</span>
               </div>
               <button
                 className="btn btn-outline full"
@@ -226,7 +229,7 @@ export function AuthForm({
           </div>
         </div>
       </main>
-      <Footer />
-    </>
+      <Footer festive />
+    </div>
   );
 }

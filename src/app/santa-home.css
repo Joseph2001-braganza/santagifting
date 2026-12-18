@@ -1870,3 +1870,724 @@
     font-size: 14px;
   }
 }
+
+/* The same post office, from invitation through sign-in. */
+.santa-auth .auth-main {
+  max-width: 1400px;
+  min-height: calc(100vh - 240px);
+  padding: 65px 7.2% 70px 5.7%;
+  grid-template-columns: 1fr 1.04fr;
+  gap: 90px;
+  align-items: center;
+}
+.santa-auth .auth-story > .eyebrow {
+  color: #fff5e3;
+  font-family: var(--sans);
+  font-size: 10px;
+  letter-spacing: 1.6px;
+}
+.santa-auth .auth-story h1 {
+  color: #fff5e3;
+  font-size: 80px;
+  line-height: 1.02;
+  margin-top: 24px;
+}
+.santa-auth .auth-story h1 em {
+  color: #fff5e3;
+}
+.santa-auth .auth-story > p {
+  color: #e1e7d9;
+  font-size: 14px;
+  line-height: 1.9;
+  margin-top: 24px;
+}
+.santa-auth .auth-envelope {
+  display: block;
+  position: relative;
+  max-width: 390px;
+  margin: 40px 30px 33px 0;
+  padding: 22px 25px 25px;
+  transform: none;
+  outline: none;
+  border: 5px solid transparent;
+  border-image: repeating-linear-gradient(
+      128deg,
+      #b52d35 0 9px,
+      #fff5e3 9px 20px,
+      #174a35 20px 29px,
+      #fff5e3 29px 40px
+    )
+    6;
+  background: #fff5e3;
+  color: #20382c;
+  border-radius: 0;
+  box-shadow: 0 12px 30px #092e233b;
+}
+.auth-envelope-address {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  border-bottom: 1px solid #20382c33;
+  padding-bottom: 14px;
+  margin-bottom: 19px;
+}
+.auth-envelope-address > span {
+  font-family: var(--sans);
+  font-size: 9px;
+  letter-spacing: 1px;
+  line-height: 1.9;
+  color: #536b5d;
+}
+.santa-auth .auth-envelope > p {
+  font-family: var(--serif);
+  font-style: italic;
+  font-size: 29px;
+  margin-bottom: 8px;
+}
+.santa-auth .auth-envelope > span {
+  font-family: var(--sans);
+  font-size: 12px;
+  line-height: 1.8;
+  letter-spacing: 0;
+  color: #536b5d;
+}
+.santa-auth .auth-envelope > img {
+  position: absolute;
+  width: 120px;
+  right: -89px;
+  top: -22px;
+  z-index: -1;
+  pointer-events: none;
+}
+.santa-auth .auth-trust {
+  color: #e1e7d9;
+  align-items: flex-start;
+}
+.santa-auth .auth-trust p {
+  font-size: 11px;
+  line-height: 1.85;
+}
+.santa-auth .auth-trust svg {
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+.santa-auth .auth-card {
+  position: relative;
+  background: #fff5e3;
+  color: #20382c;
+  border-radius: 3px;
+  padding: 34px 35px;
+  border: 1px solid #cdd3bc;
+  box-shadow: 0 16px 36px #092e2333;
+  border-top: 5px solid #b52d35;
+}
+.santa-auth .auth-card > .eyebrow {
+  font-family: var(--sans);
+  font-size: 10px;
+  color: #9c2530;
+  letter-spacing: 1.4px;
+}
+.santa-auth .auth-card > h2 {
+  font-size: 40px;
+  line-height: 1.08;
+  margin: 17px 0 12px;
+  max-width: 360px;
+}
+.santa-auth .auth-card > p {
+  font-size: 13px;
+  color: #536b5d;
+  line-height: 1.8;
+  margin-bottom: 25px;
+}
+.santa-auth .auth-card .field {
+  font-size: 12px;
+  color: #3f5c49;
+  margin-bottom: 17px;
+  gap: 8px;
+}
+.santa-auth .auth-card .field > input,
+.santa-auth .handle-input {
+  background: #fffbf2;
+  border: 1px solid #93a18c;
+  border-radius: 3px;
+  min-height: 46px;
+  font-size: 14px;
+  color: #20382c;
+}
+.santa-auth .handle-input input {
+  min-height: 44px;
+  font-family: var(--sans);
+  font-size: 14px;
+  color: #20382c;
+}
+.santa-auth .handle-input > span {
+  font-family: var(--sans);
+  color: #536b5d;
+}
+.santa-auth .field > input::placeholder,
+.santa-auth .handle-input input::placeholder {
+  color: #697b69;
+  opacity: 1;
+}
+.santa-auth .auth-card :is(button, a, input):focus-visible {
+  outline: 3px solid #174a35;
+  outline-offset: 3px;
+}
+.santa-auth .auth-card input:focus,
+.santa-auth .handle-input:focus-within {
+  outline: 2px solid #174a35;
+  outline-offset: 2px;
+}
+.santa-auth .auth-card .btn {
+  min-height: 48px;
+  font-size: 13px;
+}
+.santa-auth .auth-card > .auth-switch {
+  font-size: 12px;
+  color: #536b5d;
+  margin: 13px 0;
+}
+.santa-auth .auth-switch button {
+  min-height: 44px;
+  padding: 0 5px;
+  color: #174a35;
+  font-weight: 600;
+}
+.santa-auth .auth-divider {
+  border-color: #b9c4ac;
+  margin: 20px 0;
+}
+.santa-auth .auth-divider > span {
+  font-family: var(--sans);
+  font-size: 9px;
+  color: #536b5d;
+  background: #fff5e3;
+  letter-spacing: 1px;
+}
+.santa-auth .auth-card .btn-outline {
+  color: #20382c;
+  border-color: #93a18c;
+  background: transparent;
+  font-size: 12px;
+}
+.santa-auth .auth-card .btn-outline:hover {
+  background: #e6ead8;
+}
+.santa-auth .auth-private {
+  color: #536b5d;
+  font-family: var(--sans);
+  font-size: 9px;
+  letter-spacing: 0.5px;
+  line-height: 1.7;
+  margin-top: 21px;
+}
+.santa-auth .auth-card .centered {
+  color: #174a35;
+  font-size: 12px;
+  min-height: 44px;
+}
+.santa-auth .auth-card .success-note {
+  font-family: var(--sans);
+  font-size: 13px;
+  line-height: 1.8;
+  color: #20382c;
+  background: #e6ead8;
+  padding: 15px;
+}
+@media (max-width: 1100px) {
+  .santa-auth .auth-main {
+    gap: 50px;
+    padding-top: 50px;
+  }
+  .santa-auth .auth-story h1 {
+    font-size: 65px;
+  }
+  .santa-auth .auth-story > p {
+    font-size: 12px;
+  }
+  .santa-auth .auth-card {
+    padding: 29px;
+  }
+  .santa-auth .auth-card > h2 {
+    font-size: 35px;
+  }
+  .santa-auth .auth-envelope {
+    margin-right: 35px;
+  }
+  .santa-auth .auth-envelope > img {
+    width: 100px;
+    right: -73px;
+  }
+}
+@media (max-width: 800px) {
+  .santa-auth .auth-main {
+    grid-template-columns: 1fr;
+    max-width: 620px;
+    padding: 35px 6% 45px;
+    gap: 29px;
+    min-height: 0;
+  }
+  .santa-auth .auth-story h1 {
+    font-size: 60px;
+    margin-top: 18px;
+  }
+  .santa-auth .auth-story > p {
+    font-size: 13px;
+    margin-top: 17px;
+  }
+  .santa-auth .auth-envelope {
+    display: none;
+  }
+  .santa-auth .auth-trust {
+    margin-top: 20px;
+  }
+  .santa-auth .auth-trust p {
+    font-size: 11px;
+  }
+  .santa-auth .auth-card {
+    padding: 29px;
+  }
+  .santa-auth .auth-card > h2 {
+    max-width: 100%;
+    font-size: 37px;
+  }
+  .santa-auth .auth-story > .eyebrow {
+    font-size: 9px;
+  }
+  .santa-auth .auth-main .auth-story h1 br {
+    display: none;
+  }
+  .santa-auth .auth-main .auth-story h1 em:before {
+    content: " ";
+  }
+}
+@media (max-width: 420px) {
+  .santa-auth .auth-story h1 {
+    font-size: 49px;
+    letter-spacing: -0.8px;
+  }
+  .santa-auth .auth-story > p {
+    font-size: 12px;
+  }
+  .santa-auth .auth-story > .eyebrow {
+    font-size: 8px;
+  }
+  .santa-auth .auth-card {
+    padding: 25px 22px;
+  }
+  .santa-auth .auth-card > h2 {
+    font-size: 35px;
+  }
+  .santa-auth .auth-card > .eyebrow {
+    font-size: 9px;
+  }
+  .santa-auth .auth-card > p {
+    font-size: 12px;
+  }
+  .santa-auth .auth-card .btn-outline {
+    font-size: 11px;
+    gap: 7px;
+  }
+}
+.santa-auth .auth-envelope {
+  isolation: isolate;
+}
+
+/* Public letters and the owner's private post office share the same stationery. */
+.santa-wishlist .profile-section {
+  max-width: 1400px;
+  padding: 30px 5.7% 0;
+}
+.santa-wishlist .profile-top {
+  border-color: #fff5e333;
+  padding-bottom: 22px;
+}
+.santa-wishlist .breadcrumb,
+.santa-wishlist .profile-season {
+  font-family: var(--sans);
+  color: #e1e7d9;
+  font-size: 10px;
+  letter-spacing: 1px;
+}
+.santa-wishlist .profile-main {
+  padding: 42px 0;
+  gap: 28px;
+}
+.santa-wishlist .profile-avatar {
+  background: #fff5e3;
+  color: #20382c;
+  outline-color: #d4d9c3;
+  transform: none;
+  border-radius: 2px;
+}
+.santa-wishlist .profile-avatar > span {
+  background: #b52d35;
+  border-color: #174a35;
+  color: #fff5e3;
+}
+.santa-wishlist .profile-handle {
+  color: #fff5e3;
+  font-size: 13px;
+}
+.santa-wishlist .profile-handle svg {
+  color: #e1e7d9;
+}
+.santa-wishlist .profile-copy h1 {
+  font-size: 57px;
+  color: #fff5e3;
+  font-weight: 400;
+}
+.santa-wishlist .profile-copy h1 em {
+  color: #fff5e3;
+}
+.santa-wishlist .profile-copy > p {
+  font-size: 14px;
+  color: #e1e7d9;
+  line-height: 1.9;
+}
+.santa-wishlist .profile-actions > .btn {
+  font-size: 12px;
+}
+.santa-wishlist .profile-actions > .text-btn {
+  color: #fff5e3;
+  font-size: 12px;
+  min-height: 44px;
+}
+.santa-wishlist .profile-stats {
+  border-color: #fff5e333;
+  gap: 50px;
+  padding: 25px 0 30px;
+}
+.santa-wishlist .profile-stats b {
+  font-family: var(--sans);
+  font-size: 27px;
+  color: #fff5e3;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.5px;
+}
+.santa-wishlist .profile-stats small {
+  color: #e1e7d9;
+}
+.santa-wishlist .profile-stats span {
+  font-family: var(--sans);
+  font-size: 9px;
+  color: #e1e7d9;
+  letter-spacing: 1px;
+}
+.santa-wishlist .profile-stats > p {
+  font-size: 12px;
+  color: #e1e7d9;
+  line-height: 1.8;
+}
+.santa-wishlist .wishes-section {
+  background: #fff5e3;
+  color: #20382c;
+  max-width: none;
+  padding: 48px max(5.7%, calc((100vw - 1240px) / 2)) 25px;
+  margin-top: 32px;
+}
+.santa-wishlist .section-eyebrow {
+  font-family: var(--sans);
+  font-size: 10px;
+  color: #9c2530;
+  letter-spacing: 1.5px;
+}
+.santa-wishlist .section-heading h2 {
+  font-size: 47px;
+  color: #20382c;
+}
+.santa-wishlist .section-heading h2 em {
+  color: #20382c;
+}
+.santa-wishlist .collection-count {
+  font-family: var(--sans);
+  font-size: 10px;
+  color: #536b5d;
+  letter-spacing: 1px;
+}
+.santa-wishlist .collection-toolbar {
+  border-color: #20382c40;
+  margin: 25px 0 28px;
+}
+.santa-wishlist .filter-tabs {
+  gap: 6px;
+}
+.santa-wishlist .filter-tabs > button {
+  min-height: 44px;
+  padding: 0 15px;
+  font-size: 12px;
+  color: #20382c;
+  border-radius: 4px;
+}
+.santa-wishlist .filter-tabs > button.active {
+  background: #174a35;
+  border-color: #174a35;
+  color: #fff5e3;
+}
+.santa-wishlist .filter-tabs > button:not(.active):hover {
+  background: #e5e8d7;
+}
+.santa-wishlist .filter-tabs > button > span {
+  font-family: var(--sans);
+  font-size: 11px;
+  opacity: 1;
+}
+.santa-wishlist .filter-tabs > button:focus-visible {
+  outline-color: #174a35;
+}
+.santa-wishlist .live-updates {
+  font-family: var(--sans);
+  font-size: 9px;
+  color: #536b5d;
+}
+.santa-wishlist .collection-footnote {
+  font-size: 12px;
+  color: #536b5d;
+  line-height: 1.8;
+  padding: 25px 0;
+}
+.santa-wishlist .collection-footnote > span {
+  font-family: var(--sans);
+  font-size: 9px;
+  color: #536b5d;
+}
+.santa-wishlist .empty-state {
+  color: #536b5d;
+  border-color: #93a18c;
+}
+.santa-wishlist .empty-state h3 {
+  color: #20382c;
+}
+.santa-wishlist .owner-controls {
+  max-width: 1240px;
+  margin: 28px auto 0;
+  background: #fff5e3;
+  color: #20382c;
+  border: 1px solid #c1cbb4;
+  border-top: 5px solid #b52d35;
+  padding: 24px;
+  border-radius: 3px;
+}
+.santa-wishlist .owner-toolbar > div {
+  color: #20382c;
+  font-family: var(--sans);
+  font-size: 10px;
+  letter-spacing: 1px;
+}
+.santa-wishlist .owner-toolbar .btn {
+  min-height: 44px;
+  font-size: 12px;
+}
+.santa-wishlist .owner-toolbar .text-btn {
+  min-height: 44px;
+  color: #20382c;
+  font-size: 12px;
+}
+.santa-wishlist .btn-dark-outline {
+  border-color: #93a18c;
+  color: #20382c;
+  background: transparent;
+}
+.santa-wishlist .btn-dark-outline:hover {
+  background: #e5e8d7;
+}
+.santa-wishlist .manage-row {
+  gap: 9px;
+  margin-top: 20px;
+}
+.santa-wishlist .manage-row > button {
+  min-height: 44px;
+  padding: 10px 12px;
+  background: #edf0e0;
+  border-color: #93a18c;
+  color: #3f5c49;
+  font-size: 11px;
+  line-height: 1.6;
+}
+.santa-wishlist .manage-row b {
+  color: #174a35;
+  font-weight: 600;
+  margin-left: 5px;
+}
+.santa-wishlist .owner-controls :is(button, a):focus-visible {
+  outline-color: #174a35;
+}
+.santa-wishlist .private-history {
+  border-color: #b9c4ac;
+  padding-top: 22px;
+}
+.santa-wishlist .private-history h3 {
+  font-size: 31px;
+  color: #20382c;
+}
+.santa-wishlist .private-history .muted {
+  font-size: 12px;
+  color: #536b5d;
+  line-height: 1.8;
+}
+.santa-wishlist .history-entry {
+  font-size: 12px;
+  line-height: 1.8;
+  border-color: #d2dac4;
+  color: #20382c;
+  gap: 16px;
+  padding: 15px 0;
+}
+.santa-wishlist .history-entry > span:nth-child(2),
+.santa-wishlist .history-entry small {
+  color: #536b5d;
+  font-size: 11px;
+}
+.santa-wishlist .history-entry b {
+  font-family: var(--sans);
+  font-weight: 600;
+  white-space: nowrap;
+}
+.santa-wishlist .add-form input,
+.santa-wishlist .add-form textarea {
+  font-size: 14px;
+}
+@media (max-width: 1399px) {
+  .santa-wishlist .owner-controls {
+    margin-left: 5.7%;
+    margin-right: 5.7%;
+  }
+}
+@media (max-width: 1000px) {
+  .santa-wishlist .profile-copy h1 {
+    font-size: 46px;
+  }
+  .santa-wishlist .profile-actions {
+    padding-left: 0;
+  }
+  .santa-wishlist .profile-stats {
+    gap: 30px;
+  }
+  .santa-wishlist .history-entry {
+    flex-wrap: wrap;
+  }
+  .santa-wishlist .history-entry > span:nth-child(2) {
+    flex-basis: 50%;
+  }
+  .santa-wishlist .history-entry small {
+    margin-left: auto;
+  }
+}
+@media (max-width: 750px) {
+  .santa-wishlist .profile-section {
+    padding: 24px 6% 0;
+  }
+  .santa-wishlist .profile-main {
+    padding: 29px 0;
+    gap: 20px;
+  }
+  .santa-wishlist .profile-copy h1 {
+    font-size: 39px;
+    line-height: 1.08;
+  }
+  .santa-wishlist .profile-copy > p {
+    font-size: 12px;
+  }
+  .santa-wishlist .profile-handle {
+    font-size: 12px;
+  }
+  .santa-wishlist .breadcrumb {
+    font-size: 8px;
+    letter-spacing: 0.7px;
+  }
+  .santa-wishlist .profile-season {
+    display: none;
+  }
+  .santa-wishlist .profile-actions {
+    width: 100%;
+    flex-wrap: wrap;
+    gap: 10px 18px;
+  }
+  .santa-wishlist .profile-actions > .btn {
+    font-size: 11px;
+    padding: 0 15px;
+  }
+  .santa-wishlist .profile-actions > .text-btn {
+    font-size: 11px;
+  }
+  .santa-wishlist .profile-stats {
+    gap: 14px;
+    justify-content: space-between;
+    padding: 22px 0;
+  }
+  .santa-wishlist .profile-stats b {
+    font-size: 23px;
+  }
+  .santa-wishlist .profile-stats span {
+    font-size: 8px;
+    letter-spacing: 0.5px;
+  }
+  .santa-wishlist .profile-stats > p {
+    display: none;
+  }
+  .santa-wishlist .wishes-section {
+    padding: 35px 6% 20px;
+    margin-top: 25px;
+  }
+  .santa-wishlist .section-heading h2 {
+    font-size: 39px;
+  }
+  .santa-wishlist .owner-controls {
+    margin: 25px 6% 0;
+    padding: 19px;
+  }
+  .santa-wishlist .owner-toolbar {
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  .santa-wishlist .owner-toolbar > div {
+    width: 100%;
+    margin-bottom: 4px;
+  }
+  .santa-wishlist .owner-toolbar .btn {
+    font-size: 11px;
+    padding: 0 13px;
+  }
+  .santa-wishlist .owner-toolbar > .text-btn {
+    margin-right: auto;
+  }
+  .santa-wishlist .manage-row > button {
+    width: 100%;
+    justify-content: flex-start;
+    text-align: left;
+  }
+  .santa-wishlist .manage-row b {
+    margin-left: auto;
+    white-space: nowrap;
+  }
+  .santa-wishlist .live-updates {
+    display: none;
+  }
+  .santa-wishlist .filter-tabs {
+    width: 100%;
+    gap: 4px;
+  }
+  .santa-wishlist .filter-tabs > button {
+    flex: 1;
+    padding: 0 8px;
+    font-size: 11px;
+    gap: 7px;
+  }
+  .santa-wishlist .history-entry {
+    gap: 7px 12px;
+  }
+  .santa-wishlist .history-entry > span:nth-child(2) {
+    flex-basis: 100%;
+    order: 4;
+    font-size: 12px;
+  }
+  .santa-wishlist .history-entry > span:first-child {
+    flex: 1;
+  }
+  .santa-wishlist .history-entry small {
+    width: 100%;
+    margin-left: 0;
+    font-size: 10px;
+    order: 3;
+  }
+}
