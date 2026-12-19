@@ -19,16 +19,18 @@ model User {
   bio                String              @default("A few little wishes. A little festive magic.")
   createdAt          DateTime            @default(now())
   wishlist           Wishlist?
+  sentGifts          GiftIntent[]
   sessions           Session[]
   verificationTokens EmailVerification[]
 }
 
 model Wishlist {
-  id        String         @id @default(cuid())
-  userId    String         @unique
-  user      User           @relation(fields: [userId], references: [id], onDelete: Cascade)
-  items     WishlistItem[]
-  updatedAt DateTime       @updatedAt
+  id            String         @id @default(cuid())
+  lastWishMonth String?
+  userId        String         @unique
+  user          User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  items         WishlistItem[]
+  updatedAt     DateTime       @updatedAt
 }
 
 model WishlistItem {
@@ -47,6 +49,7 @@ model WishlistItem {
   manualLocked  Boolean        @default(false)
   createdAt     DateTime       @default(now())
   updatedAt     DateTime       @updatedAt
+  giftIntents   GiftIntent[]
   contributions Contribution[]
 }
 
@@ -54,6 +57,8 @@ model Contribution {
   id             String       @id @default(cuid())
   itemId         String
   item           WishlistItem @relation(fields: [itemId], references: [id], onDelete: Cascade)
+  giftIntentId   String?      @unique
+  giftIntent     GiftIntent?  @relation(fields: [giftIntentId], references: [id])
   receiptHash    String       @unique
   amountInr      Int
   senderAlias    String
@@ -90,4 +95,50 @@ model EmailVerification {
   userId    String
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   expiresAt DateTime
+}
+
+model GiftIntent {
+  id                 String        @id @default(cuid())
+  senderId           String
+  sender             User          @relation(fields: [senderId], references: [id])
+  itemId             String
+  item               WishlistItem  @relation(fields: [itemId], references: [id])
+  relayCode          String        @unique
+  requestKey         String
+  amountInr          Int
+  publicNote         String        @default("")
+  anonymous          Boolean       @default(true)
+  status             String        @default("AWAITING_EMAIL")
+  inboundMessageHash String?       @unique
+  giftFingerprint    String?       @unique
+  providerMessageId  String?       @unique
+  failureCode        String?
+  verifiedAt         DateTime?
+  forwardedAt        DateTime?
+  deliveredAt        DateTime?
+  createdAt          DateTime      @default(now())
+  updatedAt          DateTime      @updatedAt
+  contribution       Contribution?
+
+  @@unique([senderId, requestKey])
+  @@index([createdAt])
+  @@index([status, createdAt])
+  @@index([itemId, createdAt])
+}
+
+model RateLimitBucket {
+  key       String   @id
+  count     Int      @default(0)
+  expiresAt DateTime
+
+  @@index([expiresAt])
+}
+
+model AdminAudit {
+  id        String   @id @default(cuid())
+  actorId   String
+  action    String
+  createdAt DateTime @default(now())
+
+  @@index([createdAt])
 }

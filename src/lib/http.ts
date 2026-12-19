@@ -15,17 +15,26 @@ export function sameOrigin(request: Request) {
 }
 export function errorResponse(error: unknown) {
   if (error instanceof ApiError)
-    return NextResponse.json({ error: error.code }, { status: error.status });
+    return NextResponse.json(
+      { error: error.code },
+      {
+        status: error.status,
+        headers: { "Cache-Control": "private, no-store" },
+      },
+    );
   if (error instanceof SyntaxError)
-    return NextResponse.json({ error: "INVALID_JSON" }, { status: 400 });
+    return NextResponse.json(
+      { error: "INVALID_JSON" },
+      { status: 400, headers: { "Cache-Control": "private, no-store" } },
+    );
   if (error && typeof error === "object" && "issues" in error)
     return NextResponse.json(
       { error: "Please check the information and try again." },
-      { status: 400 },
+      { status: 400, headers: { "Cache-Control": "private, no-store" } },
     );
   return NextResponse.json(
     { error: "Something went wrong. Please try again." },
-    { status: 500 },
+    { status: 500, headers: { "Cache-Control": "private, no-store" } },
   );
 }
 // Small per-process throttle for local use; use a shared edge rate limiter for multi-instance deployments.
@@ -57,4 +66,25 @@ export async function readBody(request: Request, limit = 450000) {
     chunks.push(value);
   }
   return Buffer.concat(chunks).toString("utf8");
+}
+
+/** Response payloads from providers are bounded just like incoming requests. */
+export async function readResponse(response: Response, limit = 2_000_000) {
+  if (Number(response.headers.get("content-length") || 0) > limit)
+    throw new ApiError(413, "EMAIL_TOO_LARGE");
+  const reader = response.body?.getReader();
+  if (!reader) throw new ApiError(502, "EMPTY_EMAIL_RESPONSE");
+  const chunks: Uint8Array[] = [];
+  let length = 0;
+  while (true) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    length += value.length;
+    if (length > limit) {
+      await reader.cancel();
+      throw new ApiError(413, "EMAIL_TOO_LARGE");
+    }
+    chunks.push(value);
+  }
+  return Buffer.concat(chunks);
 }

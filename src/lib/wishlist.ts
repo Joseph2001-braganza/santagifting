@@ -27,6 +27,7 @@ export async function getWishlist(
               amazonUrl: true,
               state: true,
               manualLocked: true,
+              createdAt: true,
               updatedAt: true,
               contributions: {
                 orderBy: { receivedAt: "desc" },

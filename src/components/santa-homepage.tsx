@@ -8,6 +8,7 @@ import {
   ArrowUpRight,
   Mail,
   ShieldCheck,
+  ChevronDown,
 } from "lucide-react";
 import type { Gift, PublicWishlist } from "@/lib/types";
 import { WishLetter } from "./wish-letter";
@@ -129,12 +130,12 @@ export function SantaHomepage({
         <div className="post-office-container">
           <div className="christmas-collection-heading">
             <div>
-              <p className="post-office-eyebrow">THE WISH POST</p>
+              <p className="post-office-eyebrow">IN THE POSTBAG</p>
               <h2 id="collection-title">Letters waiting for Santa.</h2>
             </div>
             <p>
-              Read a wish. Meet the person behind it.
-              <br /> Send a gift card, in any amount you choose.
+              A better morning. A new hobby. Something they’ll use.
+              <br /> Read their letter and choose what you’d like to give.
             </p>
           </div>
           <div className="christmas-collection-toolbar">
@@ -210,11 +211,10 @@ export function SantaHomepage({
       >
         <div className="post-office-container">
           <div className="christmas-how-heading">
-            <p className="post-office-eyebrow">SPECIAL DELIVERY, EXPLAINED</p>
+            <p className="post-office-eyebrow">AT THE COUNTER</p>
             <h2 id="delivery-title">
-              From your heart
-              <br />
-              to their inbox.
+              A gift card.
+              <br />A private delivery.
             </h2>
             <Link href="/auth" className="write-wishlist">
               Or write your own wishlist <ArrowUpRight size={17} />
@@ -254,12 +254,64 @@ export function SantaHomepage({
           </ol>
         </div>
       </section>
+      <section className="post-counter" aria-labelledby="counter-title">
+        <div className="post-office-container counter-layout">
+          <div className="counter-intro">
+            <p className="post-office-eyebrow">BEFORE YOU POST</p>
+            <h2 id="counter-title">
+              A few things{" "}
+              <br />
+              <em>worth knowing.</em>
+            </h2>
+            <p>
+              No wrapping paper required.
+              <br />
+              Just a wish and a working inbox.
+            </p>
+            <span className="counter-mark" aria-hidden="true">
+              <Mail size={25} /> SLEIGHMAIL
+              <br />
+              INDIA · CHRISTMAS POST
+            </span>
+          </div>
+          <div className="counter-questions">
+            {[
+              [
+                "What am I actually sending?",
+                "An Amazon.in e-gift card. The person receives its email in their private inbox and chooses how to redeem it. SleighMail doesn’t buy or ship the item in their letter.",
+              ],
+              [
+                "Do I need to pay for the whole wish?",
+                "No. Choose an amount up to ₹5,000 in the gifting flow. A wish can receive gift cards from more than one Santa.",
+              ],
+              [
+                "Who can see my email address?",
+                "Your private email isn’t shown on your wishlist. Each wish has its own relay address for gift delivery. Don’t put private details in your wish or a gift note: those notes can appear on the public letter.",
+              ],
+              [
+                "How many wishes can I write?",
+                "One new wish per calendar month, with a goal up to ₹5,000. The month resets at midnight on the first in India. Choose something you’ll look forward to using.",
+              ],
+              [
+                "Why does gifting say ‘preview’?",
+                "The post office is still connecting its email delivery. You can try the amount picker, but don’t purchase a gift card until live delivery is available. A preview doesn’t send money or change a wish’s progress.",
+              ],
+            ].map(([question, answer]) => (
+              <details key={question}>
+                <summary>
+                  {question}
+                  <ChevronDown size={18} aria-hidden="true" />
+                </summary>
+                <p>{answer}</p>
+              </details>
+            ))}
+          </div>
+        </div>
+      </section>
       <section className="christmas-write">
         <div className="post-office-container">
           <div>
-            <p className="post-office-eyebrow">
-              THERE’S ROOM FOR YOUR LETTER, TOO
-            </p>
+            <p className="post-office-eyebrow">YOUR TURN TO WRITE</p>
             <h2>
               What’s on your
               <br />
@@ -268,9 +320,9 @@ export function SantaHomepage({
           </div>
           <div>
             <p>
-              Give your wishes a home, share the link,
+              One wish a month. Up to ₹5,000.
               <br />
-              and let your Secret Santa find you.
+              Tell someone why it matters to you.
             </p>
             <Link href="/auth" className="btn btn-red">
               Write my wishlist <ArrowUpRight size={17} />

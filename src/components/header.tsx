@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { ArrowUpRight, Mail, Menu, X } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 export function Header({
   active = "home",
   festive = false,
@@ -10,6 +10,19 @@ export function Header({
   festive?: boolean;
 }) {
   const [open, setOpen] = useState(false);
+  const [session, setSession] = useState<{
+    user: { verified: boolean; admin: boolean } | null;
+  } | null>(null);
+  useEffect(() => {
+    const controller = new AbortController();
+    fetch("/api/session", { cache: "no-store", signal: controller.signal })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (!controller.signal.aborted) setSession(data);
+      })
+      .catch(() => {});
+    return () => controller.abort();
+  }, []);
   return (
     <header className="header">
       <Link href="/" className="wordmark">
@@ -17,7 +30,7 @@ export function Header({
           <Mail size={21} />
           {!festive && <i>✦</i>}
         </span>
-        SleighMail<span className="wordmark-dot">®</span>
+        SleighMail
       </Link>
       <nav
         className={open ? "nav mobile-open" : "nav"}
@@ -36,6 +49,10 @@ export function Header({
           How it works
         </Link>
         <Link href="/dashboard">My dashboard</Link>
+        {session?.user?.verified && (
+          <Link href="/gifts">Gifts I’m sending</Link>
+        )}
+        {session?.user?.admin && <Link href="/admin">Admin ledger</Link>}
       </nav>
       <Link href="/auth" className="btn btn-ivory nav-cta">
         {festive ? "Write my wishlist" : "Make a little wish"}{" "}
@@ -61,7 +78,7 @@ export function Footer({ festive = false }: { festive?: boolean }) {
       </Link>
       <p>
         {festive
-          ? "The Christmas post office. Open to everyone."
+          ? "Letters to Santa, from across India."
           : "A little kindness goes a long way."}
       </p>
       <span>

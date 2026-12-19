@@ -4,8 +4,10 @@ import { cookies } from "next/headers";
 import { db } from "@/lib/db";
 import { createSession } from "@/lib/auth";
 import { encrypt, hash, passwordHash, verifyPassword } from "@/lib/crypto";
-import { ApiError, errorResponse, rateLimit, sameOrigin } from "@/lib/http";
+import { ApiError, errorResponse, sameOrigin } from "@/lib/http";
 import { sendVerification } from "@/lib/verification";
+import { consumeRateLimit } from "@/lib/rate-limit";
+import { readBody } from "@/lib/http";
 import { isDev } from "@/lib/config";
 const input = z.object({
   action: z.enum(["login", "signup", "demo", "logout", "resend"]),
@@ -23,8 +25,17 @@ const input = z.object({
 export async function POST(req: Request) {
   try {
     sameOrigin(req);
-    rateLimit(`auth:${req.headers.get("x-forwarded-for") || "local"}`, 12);
-    const body = input.parse(await req.json());
+    await consumeRateLimit(
+      `auth:${req.headers.get("x-forwarded-for") || "local"}`,
+      12,
+    );
+    await consumeRateLimit("auth-global", 120);
+    const body = input.parse(JSON.parse(await readBody(req, 8192)));
+    if (body.email)
+      await consumeRateLimit(
+        `auth-email:${hash(body.email.trim().toLowerCase())}`,
+        8,
+      );
     if (body.action === "logout") {
       const token = (await cookies()).get("sleigh_session")?.value;
       if (token)

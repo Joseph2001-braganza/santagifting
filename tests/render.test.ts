@@ -47,3 +47,27 @@ test("Render live relay cannot enable without outgoing mail configuration", () =
     /Live relay requires/,
   );
 });
+
+test("live Render relay requires a provider signing secret and real sending domain", () => {
+  const live = {
+    ...valid,
+    RELAY_LIVE: "true",
+    RESEND_API_KEY: "re_test",
+    FORWARD_FROM: "SleighMail <gifts@example.com>",
+    RELAY_DOMAIN: "gifts.example.com",
+    RESEND_WEBHOOK_SECRET: "whsec_dGVzdGluZy1vbmx5",
+  };
+  assert.doesNotThrow(() => validateRenderEnv(live));
+  assert.throws(
+    () => validateRenderEnv({ ...live, FORWARD_FROM: "onboarding@resend.dev" }),
+    /verified sending domain/,
+  );
+  assert.throws(
+    () => validateRenderEnv({ ...live, RESEND_WEBHOOK_SECRET: "wrong-format" }),
+    /whsec_/,
+  );
+  assert.throws(
+    () => validateRenderEnv({ ...live, RELAY_DOMAIN: "https://example.com" }),
+    /receiving domain/,
+  );
+});

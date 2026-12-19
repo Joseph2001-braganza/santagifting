@@ -23,30 +23,15 @@ Open http://localhost:3000. Setup creates random local secrets, initializes SQLi
 
 ## Relay security and production integration
 
-The inbound endpoint deliberately **does not trust unsigned provider JSON or authentication headers copied out of an email**. Postmark, Resend, or a Cloudflare inbound worker must normalize the provider’s trusted authentication evidence into this envelope and sign it using a server-only `WEBHOOK_SECRET`:
+Production receiving uses `/api/webhooks/resend`. It verifies the provider signature, fetches the original email directly from Resend and verifies Amazon's DKIM-signed content with mailauth. See [gift delivery and admin setup](docs/GIFT-DELIVERY.md) for configuration, limitations and testing requirements.
 
-```ts
-{
-  messageId: '<stable-message-id@amazon.in>',
-  to: 'gift-opaqueid@gifts.your-domain.in',
-  fromDomain: 'gc.email.amazon.in',
-  authentication: {
-    spf: 'pass', dkim: 'pass', dmarc: 'pass',
-    dkimDomain: 'gc.email.amazon.in'
-  },
-  text: 'Trusted original message with INR 500 and gift claim details',
-  html: '<p>Optional original HTML</p>',
-  senderAlias: 'Secret Santa', note: 'A little joy, just for you.'
-}
-```
+Senders must sign in with a verified inbox. `POST /api/gifts` creates one address per gift attempt, linked server-side to the sender and recipient. The old per-wish relay endpoint no longer discloses addresses. A gift's amount must match its intent, and its hashed code fingerprint and original message cannot be credited twice. Only verified gifts with accepted forwarding increase progress. Delivery confirmation is tracked separately from forwarding acceptance and redemption is not verified by this app.
 
-`x-sleigh-timestamp` is Unix seconds. `x-sleigh-signature` is hex `HMAC-SHA256(WEBHOOK_SECRET, timestamp + '.' + exactRawBody)`. A five-minute freshness window and constant-time comparison protect the request. Authentication results must come from your receiving mail infrastructure, never an arbitrary sender-supplied header. An Amazon domain allowlist and exact signed-domain match are required. Configure provider-native signature verification in your adapter before generating this envelope. The sample signing helper is in `scripts/sign-webhook.ts`.
+Public wishlists omit sender account mappings, private email addresses, relay tokens and gift codes. Public alias and optional notes are chosen explicitly by the sender. Amazon's original email may still reveal the name/message entered on Amazon. The private `/admin` ledger requires a verified account ID in `ADMIN_USER_IDS`; knowing an admin handle is not enough. No default administrator or password exists. Senders can resume and track their own gifts at `/gifts`.
 
-The route rejects spoofed messages with `403 DKIM_VERIFICATION_FAILED`, deduplicates the hashed Message-ID, extracts one unambiguous positive integer INR amount, and immediately forwards the original email to the owner’s AES-256-GCM encrypted private address. Only sanitized contribution metadata is persisted. Neither raw mail, gift claim codes, nor private recipient addresses are logged. Codes and links are stripped from public notes. Email bodies exist transiently in memory to enable forwarding.
+Prisma queries are parameterized. Sessions use random hashed tokens in HttpOnly SameSite cookies, Secure in production. Mutations enforce the configured origin and bound request bodies. Account and gift creation use database-backed rate limits across instances; put an edge/WAF limit in front for volumetric abuse. Private routes are not publicly cached, and displayed content is escaped by React. These measures are not a claim that the app has no vulnerabilities.
 
-**EmailForwarder** is injected into `processInbound`. Local development uses a no-send sink and the simulator shows the sanitized delivery result. Production uses Resend’s send API with an idempotency key; configure `RESEND_API_KEY` and verified `FORWARD_FROM`. Delivery errors return a retryable error and cannot increment funding. Message receipts track delivery separately from the atomic funding transaction. Configure the inbound provider to retry non-2xx responses promptly; Resend idempotency keys have a finite retention window, so production must reconcile extended failures to avoid duplicate forwarding. No financial value is lost: locked and manually paused items still receive in-flight verified gifts. Their contributions are flagged as bonuses.
-
-Only the public relay endpoint exposes an opaque address and refuses locked gifts. Private email addresses never enter client responses. Passwords use scrypt and sessions use random, hashed tokens in HttpOnly SameSite cookies. Mutations enforce the configured app origin. Shared deployments should put a distributed rate limiter/WAF before the API; the bundled limiter is per process. Configure HTTPS, rotate secrets, establish delivery monitoring, configure sender-domain DNS, verify all Amazon sender variants with real inbound samples, and review provider data retention before accepting real gifts.
+The normalized `/api/webhooks/inbound-email` endpoint and no-send simulator are development-only. The simulator requires a signed-in verified owner and can affect only that owner's wishes. Never send actual gift cards to demo addresses.
 
 ## PostgreSQL deployment
 
@@ -60,7 +45,7 @@ Brand configuration lives in `src/lib/config.ts`. Original local vector product 
 
 The X studio offers wishlist and milestone copy, 1200×630 and 1080×1350 PNGs, image clipboard copying, downloads, and prefilled X intents. Clipboard image support depends on the browser and a secure context; download is always available. Social metadata includes update timestamps. X controls its own card caching, so a changed image URL cannot guarantee immediate re-crawling of the shared page.
 
-Font packages supply Instrument Serif, Plus Jakarta Sans and JetBrains Mono locally. Layout supports keyboard focus, dialog Escape/focus trapping, accessible controls, reduced motion and mobile views.
+Font packages supply Lora and Source Sans 3 locally, with Instrument Serif retained for the wordmark. Layout supports keyboard focus, dialog Escape/focus trapping, accessible controls, reduced motion and mobile views.
 
 Real relay addresses are withheld in development and until `RELAY_LIVE=true` and outgoing email is configured. Set that flag only after verifying the inbound domain, trusted webhook adapter, and end-to-end delivery. The sandbox requires no purchase.
 

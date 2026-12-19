@@ -26,7 +26,7 @@ Signup needs verified outgoing email. In the web service's Environment settings 
 `RELAY_LIVE=false` is intentional. The `gifts.giftingsanta.in` value in the Blueprint is a proposed relay subdomain; it does not register the domain or configure email receiving. Do not send real Amazon cards to generated relay addresses until the following are finished:
 
 - Own/control the domain and configure its inbound provider's MX records for the relay subdomain.
-- Implement and connect the trusted provider adapter that verifies the provider's request and authenticates Amazon messages, then signs SleighMail's normalized webhook envelope. See the main README's relay contract.
+- Configure the implemented Resend adapter at `/api/webhooks/resend` and its `RESEND_WEBHOOK_SECRET`. See [gift delivery setup](GIFT-DELIVERY.md).
 - Verify real gift format parsing, forwarding, retry handling and the receiving provider's data retention controls.
 - Configure `RESEND_API_KEY`, verified `FORWARD_FROM`, `RELAY_DOMAIN`, and tested `ALLOWED_AMAZON_DOMAINS`.
 - Only after end-to-end verification, set `RELAY_LIVE=true`.
@@ -47,3 +47,18 @@ Set the same environment variables as the Blueprint. If using an external Postgr
 Free web services don't support pre-deploy commands and sleep when idle; free Render PostgreSQL expires after 30 days. For a temporary demo using a free web service and an external durable database, apply migrations and seed from a trusted environment before starting the service. Do not move schema resets into the app's startup path.
 
 Render documentation: https://render.com/docs/deploy-nextjs-app · https://render.com/docs/blueprint-spec · https://render.com/docs/free
+
+### Wish limits
+
+New wishes are limited to ₹5,000 and one per user per calendar month in
+Asia/Kolkata. The server claims the month atomically, so repeat submissions do
+not create extra wishes. Existing wishes and contributions remain unchanged;
+existing wishes created this month also consume the monthly allowance.
+The monthly-limit migration runs during the normal Render pre-deploy step.
+
+When email delivery is unconfigured, the gifting drawer offers an amount-picker
+preview without a relay address or Amazon purchase link. Previewing does not
+send a gift or increase funding. Configure and verify the receiving domain and
+outgoing forwarding provider before enabling real delivery.
+
+The verified sender flow, per-gift addresses and private admin ledger are described in [GIFT-DELIVERY.md](GIFT-DELIVERY.md). Admin access requires an explicitly configured verified account ID; no default administrator is created.

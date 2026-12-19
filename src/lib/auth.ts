@@ -15,6 +15,8 @@ export async function currentUser() {
 export async function requireUser() {
   const user = await currentUser();
   if (!user) throw new ApiError(401, "Please sign in.");
+  if (!user.emailVerified)
+    throw new ApiError(403, "Verify your email before continuing.");
   return user;
 }
 export async function createSession(userId: string) {

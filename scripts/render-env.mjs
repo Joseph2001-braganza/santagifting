@@ -28,9 +28,38 @@ export function validateRenderEnv(env = process.env) {
     problems.push("WEBHOOK_SECRET must contain at least 32 characters.");
   if (env.NEXT_PUBLIC_DEV_MODE !== "false")
     problems.push("NEXT_PUBLIC_DEV_MODE must be false.");
-  if (env.RELAY_LIVE === "true" && (!env.RESEND_API_KEY || !env.FORWARD_FROM))
+  if (
+    env.RELAY_LIVE === "true" &&
+    (!env.RESEND_API_KEY ||
+      !env.FORWARD_FROM ||
+      !env.RESEND_WEBHOOK_SECRET ||
+      !env.RELAY_DOMAIN)
+  )
     problems.push(
-      "Live relay requires RESEND_API_KEY and FORWARD_FROM; leave RELAY_LIVE=false until inbound delivery is verified.",
+      "Live relay requires RESEND_API_KEY, FORWARD_FROM, RESEND_WEBHOOK_SECRET and RELAY_DOMAIN; leave RELAY_LIVE=false until inbound delivery is verified.",
     );
+  if (env.RELAY_LIVE === "true") {
+    if (!/^whsec_[A-Za-z0-9+/=]+$/.test(env.RESEND_WEBHOOK_SECRET || ""))
+      problems.push(
+        "RESEND_WEBHOOK_SECRET must be the provider's whsec_ signing secret.",
+      );
+    if (
+      !/^(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}$/i.test(
+        env.RELAY_DOMAIN || "",
+      )
+    )
+      problems.push(
+        "RELAY_DOMAIN must be a receiving domain, without @ or a URL.",
+      );
+    const from = (env.FORWARD_FROM || "").toLowerCase();
+    if (
+      from.includes("@resend.dev") ||
+      from.includes("your-verified-domain") ||
+      !from.includes("@")
+    )
+      problems.push(
+        "FORWARD_FROM must use your verified sending domain, not Resend's test sender.",
+      );
+  }
   if (problems.length) throw new Error(problems.join("\n"));
 }

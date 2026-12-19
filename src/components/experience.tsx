@@ -18,6 +18,12 @@ import { GiftDrawer } from "./gift-drawer";
 import { Studio } from "./studio";
 import { Simulator } from "./simulator";
 import { XLogo } from "./icons";
+import {
+  MAX_WISH_INR,
+  MONTHLY_WISH_MESSAGE,
+  wishAmountStatus,
+  wishMonth,
+} from "@/lib/wish-policy";
 import { money } from "@/lib/config";
 import type { Gift as GiftType, PublicWishlist } from "@/lib/types";
 export function Experience({
@@ -37,6 +43,11 @@ export function Experience({
     [shareItem, setShareItem] = useState<GiftType | null>(null),
     [filter, setFilter] = useState("all"),
     [copied, setCopied] = useState(false);
+  useEffect(() => {
+    const wanted = new URLSearchParams(window.location.search).get("gift");
+    if (wanted)
+      setGift(initial.items.find((item) => item.id === wanted) || null);
+  }, [initial]);
   const refresh = useCallback(async () => {
     try {
       const r = await fetch(`/api/wishlists/${initial.username}`, {
@@ -196,7 +207,10 @@ export function Experience({
                 LETTERS TO SANTA
               </div>
               <h2>
-                Your wish <em>letters.</em>
+                {mode === "dashboard"
+                  ? "Your wish"
+                  : `${wishlist.name.split(" ")[0]}’s wish`}{" "}
+                <em>letters.</em>
               </h2>
             </div>
             <span className="collection-count">
@@ -294,6 +308,12 @@ function OwnerControls({
     [busy, setBusy] = useState(false),
     [error, setError] = useState(""),
     [history, setHistory] = useState(false);
+  const [wishAmount, setWishAmount] = useState(0);
+  const month = wishMonth();
+  const usedMonth = wishlist.items.some((item) => {
+    const created = new Date(item.createdAt);
+    return created >= month.start && created < month.end;
+  });
   const close = useCallback(() => setOpen(false), []);
   async function add(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -417,75 +437,104 @@ function OwnerControls({
       )}
       <Modal open={open} onClose={close} title="What would make your day?" wide>
         <p className="modal-subtitle">
-          Tell your Secret Santas what you’re wishing for and why.
+          One wish per calendar month (India time), up to ₹5,000. Make it one
+          that matters.
         </p>
-        <form onSubmit={add} className="add-form">
-          <label className="field">
-            Give your wish a name
-            <input
-              required
-              name="title"
-              maxLength={90}
-              minLength={3}
-              placeholder="A mechanical keyboard for my desk"
-            />
-          </label>
-          <div className="form-row">
+        {usedMonth ? (
+          <p className="wish-status" role="status">
+            {MONTHLY_WISH_MESSAGE}
+          </p>
+        ) : (
+          <form onSubmit={add} className="add-form">
             <label className="field">
-              Target amount (₹)
+              Give your wish a name
               <input
                 required
-                type="number"
-                name="targetInr"
-                min="1"
-                max="1000000"
-                placeholder="4999"
+                name="title"
+                maxLength={90}
+                minLength={3}
+                placeholder="A mechanical keyboard for my desk"
+              />
+            </label>
+            <div className="form-row">
+              <label className="field">
+                Target amount (₹)
+                <input
+                  required
+                  type="number"
+                  name="targetInr"
+                  min="1"
+                  max={MAX_WISH_INR}
+                  step="1"
+                  value={wishAmount || ""}
+                  onChange={(e) => setWishAmount(Number(e.target.value))}
+                  aria-describedby="wish-amount-status"
+                  placeholder="4999"
+                />
+              </label>
+              <label className="field">
+                Category
+                <input
+                  name="category"
+                  required
+                  maxLength={40}
+                  placeholder="THE DESK UPGRADE"
+                />
+              </label>
+            </div>
+            <p
+              id="wish-amount-status"
+              className="wish-status"
+              role="status"
+              aria-live="polite"
+              key={wishAmountStatus(wishAmount)}
+            >
+              {wishAmountStatus(wishAmount)}
+            </p>
+            <label className="field">
+              Product image URL
+              <input
+                required
+                type="url"
+                name="imageUrl"
+                placeholder="https://images.example.com/your-wish.jpg"
               />
             </label>
             <label className="field">
-              Category
+              Amazon.in product link
               <input
-                name="category"
                 required
-                maxLength={40}
-                placeholder="THE DESK UPGRADE"
+                type="url"
+                name="amazonUrl"
+                placeholder="https://www.amazon.in/…"
               />
             </label>
-          </div>
-          <label className="field">
-            Product image URL
-            <input
-              required
-              type="url"
-              name="imageUrl"
-              placeholder="https://images.example.com/your-wish.jpg"
-            />
-          </label>
-          <label className="field">
-            Amazon.in product link
-            <input
-              required
-              type="url"
-              name="amazonUrl"
-              placeholder="https://www.amazon.in/…"
-            />
-          </label>
-          <label className="field">
-            Why are you wishing for this?
-            <textarea
-              required
-              name="note"
-              maxLength={300}
-              minLength={3}
-              placeholder="Tell your Secret Santas why this matters to you…"
-            />
-          </label>
-          {error && <p className="error">{error}</p>}
-          <button disabled={busy} className="btn btn-red full">
-            {busy ? "Posting your wish…" : "Add to my wishlist"}
-            <ArrowUpRight size={16} />
-          </button>
-        </form>
+            <label className="field">
+              Why are you wishing for this?
+              <textarea
+                required
+                name="note"
+                maxLength={300}
+                minLength={3}
+                placeholder="Tell your Secret Santas why this matters to you…"
+                aria-describedby="public-letter-hint"
+              />
+            </label>
+            {error && <p className="error">{error}</p>}
+            <button
+              disabled={
+                busy ||
+                wishAmount < 1 ||
+                wishAmount > MAX_WISH_INR ||
+                !Number.isInteger(wishAmount)
+              }
+              className="btn btn-red full"
+            >
+              {busy ? "Posting your wish…" : "Add to my wishlist"}
+              <ArrowUpRight size={16} />
+            </button>
+          </form>
+        )}
       </Modal>
     </div>
   );

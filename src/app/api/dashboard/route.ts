@@ -15,7 +15,6 @@ export async function GET() {
     return Response.json(
       {
         deliveries: items.flatMap((i) => i.contributions),
-        rejectedCount: await db.rejectedEmailLog.count(),
       },
       { headers: { "Cache-Control": "no-store" } },
     );

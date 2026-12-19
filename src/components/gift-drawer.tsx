@@ -1,5 +1,6 @@
 "use client";
-import { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   ArrowRight,
   ArrowUpRight,
@@ -7,11 +8,16 @@ import {
   Copy,
   Mail,
   ShieldCheck,
-  Gift as GiftIcon,
 } from "lucide-react";
 import { Modal } from "./modal";
+import { MAX_WISH_INR, wishAmountStatus } from "@/lib/wish-policy";
+import { giftStatusLabel } from "@/lib/gift-status";
 import { money } from "@/lib/config";
 import type { Gift } from "@/lib/types";
+type Session = {
+  user: { name: string; username: string; verified: boolean } | null;
+  giftingLive: boolean;
+};
 export function GiftDrawer({
   item,
   onClose,
@@ -21,36 +27,117 @@ export function GiftDrawer({
 }) {
   const [step, setStep] = useState(1),
     [amount, setAmount] = useState(500),
+    [session, setSession] = useState<Session | null>(null),
     [relay, setRelay] = useState(""),
     [error, setError] = useState(""),
-    [copied, setCopied] = useState(false);
+    [copied, setCopied] = useState(false),
+    [busy, setBusy] = useState(false),
+    [anonymous, setAnonymous] = useState(true),
+    [publicNote, setPublicNote] = useState(""),
+    [giftId, setGiftId] = useState(""),
+    [status, setStatus] = useState("AWAITING_EMAIL");
+  const request = useRef({ signature: "", key: "" });
   const close = useCallback(onClose, [onClose]);
   useEffect(() => {
+    const controller = new AbortController();
     setStep(1);
     setRelay("");
     setError("");
     setCopied(false);
+    setSession(null);
+    setGiftId("");
+    setBusy(false);
+    setAnonymous(true);
+    setPublicNote("");
+    request.current = { signature: "", key: "" };
     if (!item) return;
-    setAmount(Math.min(500, item.targetInr - item.fundedInr));
-    fetch(`/api/items/${item.id}/relay`, { cache: "no-store" })
-      .then(async (r) => {
-        const b = await r.json();
-        if (!r.ok) throw new Error(b.error);
-        setRelay(b.email);
+    setAmount(Math.min(500, Math.max(1, item.targetInr - item.fundedInr)));
+    fetch("/api/session", { cache: "no-store", signal: controller.signal })
+      .then(async (response) => {
+        if (!response.ok)
+          throw new Error("Couldn’t check sign-in. Please reopen this letter.");
+        const data = await response.json();
+        if (!controller.signal.aborted) setSession(data);
       })
-      .catch((e) => setError(e.message));
+      .catch((e) => {
+        if (!controller.signal.aborted) setError(e.message);
+      });
+    return () => controller.abort();
   }, [item?.id]);
+  useEffect(() => {
+    if (!giftId || !item) return;
+    const controller = new AbortController();
+    const poll = async () => {
+      try {
+        const r = await fetch(`/api/gifts/${giftId}`, {
+          cache: "no-store",
+          signal: controller.signal,
+        });
+        if (r.ok && !controller.signal.aborted) {
+          const b = await r.json();
+          setStatus(b.status);
+        }
+      } catch {}
+    };
+    void poll();
+    const timer = setInterval(poll, 8000);
+    return () => {
+      clearInterval(timer);
+      controller.abort();
+    };
+  }, [giftId, item?.id]);
+  async function prepare() {
+    if (!item || !session?.user?.verified || busy) return;
+    setError("");
+    if (!session.giftingLive) {
+      setStep(2);
+      return;
+    }
+    setBusy(true);
+    const signature = JSON.stringify([item.id, amount, anonymous, publicNote]);
+    if (request.current.signature !== signature)
+      request.current = { signature, key: crypto.randomUUID() };
+    try {
+      const r = await fetch("/api/gifts", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          itemId: item.id,
+          amountInr: amount,
+          anonymous,
+          publicNote,
+          requestKey: request.current.key,
+        }),
+      });
+      const data = await r.json();
+      if (!r.ok) throw new Error(data.error || "Couldn’t prepare this gift.");
+      setRelay(data.email);
+      setGiftId(data.id);
+      setStatus(data.status);
+      setStep(2);
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
   const remaining = item ? Math.max(0, item.targetInr - item.fundedInr) : 0;
+  const invalid =
+    amount < 1 || amount > MAX_WISH_INR || !Number.isInteger(amount);
+  const next = item
+    ? `/wish/${encodeURIComponent(item.id)}?gift=${encodeURIComponent(item.id)}`
+    : "/dashboard";
+  const authHref = `/auth?mode=login&next=${encodeURIComponent(next)}`;
   return (
     <Modal
       open={!!item}
       onClose={close}
       title={
         step === 1
-          ? "Be someone’s little miracle."
+          ? "Send something they’ll use."
           : step === 2
-            ? "A special delivery, from you."
-            : "A little kindness. All wrapped up."
+            ? "Your gift, addressed."
+            : "Before you send."
       }
       drawer
     >
@@ -58,7 +145,7 @@ export function GiftDrawer({
         {[1, 2, 3].map((n) => (
           <span key={n} className={step >= n ? "current" : ""}>
             {step > n ? <Check size={13} /> : n}
-            <i>{["Choose", "Send", "The little details"][n - 1]}</i>
+            <i>{["Choose", "Send", "Delivery notes"][n - 1]}</i>
           </span>
         ))}
       </div>
@@ -71,78 +158,160 @@ export function GiftDrawer({
               <strong>{item.title}</strong>
             </div>
           </div>
-          {error ? (
+          {session && !session.giftingLive && (
+            <p className="wish-status" role="status">
+              🛷 Email delivery is in preview. Explore this flow, but don’t buy
+              an Amazon gift card yet.
+            </p>
+          )}
+          {error && (
             <p className="error" role="alert">
               {error}
             </p>
-          ) : (
+          )}
+          {step === 1 && (
             <>
-              {step === 1 && (
-                <>
-                  <p className="drawer-copy">
-                    Every little bit brings this wish closer. Choose an amount
-                    to give directly through an Amazon.in e-gift card.
-                  </p>
-                  <div className="remaining">
-                    <span>A little more magic needed</span>
-                    <strong>{money(remaining)}</strong>
-                  </div>
-                  <div className="amount-grid">
-                    {[250, 500, 1000].map((n) => (
-                      <button
-                        className={amount === n ? "amount active" : "amount"}
-                        onClick={() => setAmount(n)}
-                        key={n}
-                      >
-                        {money(n)}
-                      </button>
-                    ))}
-                    <button
-                      className={
-                        amount === remaining ? "amount active" : "amount"
-                      }
-                      onClick={() => setAmount(remaining)}
-                    >
-                      Finish this gift <span>{money(remaining)}</span>
-                    </button>
-                  </div>
-                  <label className="field">
-                    Or choose your own amount
-                    <div className="currency-input">
-                      <span>₹</span>
-                      <input
-                        aria-label="Gift amount"
-                        type="number"
-                        min="1"
-                        max="1000000"
-                        value={amount || ""}
-                        onChange={(e) => setAmount(Number(e.target.value))}
-                      />
-                    </div>
-                  </label>
+              <p className="drawer-copy">
+                Choose an amount. Sign in with a verified inbox before getting
+                this gift’s relay address.
+              </p>
+              <div className="remaining">
+                <span>Still needed for this wish</span>
+                <strong>{money(remaining)}</strong>
+              </div>
+              <div className="amount-grid">
+                {[250, 500, 1000].map((n) => (
                   <button
-                    className="btn btn-red full"
-                    disabled={
-                      !relay ||
-                      amount < 1 ||
-                      !Number.isInteger(amount) ||
-                      amount > 1000000
-                    }
-                    onClick={() => setStep(2)}
+                    className={amount === n ? "amount active" : "amount"}
+                    disabled={busy}
+                    onClick={() => setAmount(n)}
+                    key={n}
                   >
-                    Send {money(amount)} of joy <ArrowRight size={17} />
+                    {money(n)}
                   </button>
+                ))}
+                <button
+                  className={amount === remaining ? "amount active" : "amount"}
+                  disabled={busy || remaining > MAX_WISH_INR || !remaining}
+                  onClick={() => setAmount(remaining)}
+                >
+                  Finish this gift <span>{money(remaining)}</span>
+                </button>
+              </div>
+              <label className="field">
+                Or choose your own amount
+                <div className="currency-input">
+                  <span>₹</span>
+                  <input
+                    aria-label="Gift amount"
+                    type="number"
+                    min="1"
+                    max={MAX_WISH_INR}
+                    step="1"
+                    disabled={busy}
+                    aria-describedby="gift-amount-status"
+                    value={amount || ""}
+                    onChange={(e) => setAmount(Number(e.target.value))}
+                  />
+                </div>
+              </label>
+              <p
+                id="gift-amount-status"
+                className="wish-status"
+                role="status"
+                aria-live="polite"
+                key={wishAmountStatus(amount)}
+              >
+                {wishAmountStatus(amount)}
+              </p>
+              {session?.user?.verified && (
+                <>
+                  <label className="gift-anonymous">
+                    <input
+                      type="checkbox"
+                      checked={anonymous}
+                      disabled={busy}
+                      onChange={(e) => setAnonymous(e.target.checked)}
+                    />
+                    Show “Secret Santa” on the public wishlist
+                  </label>
+                  <label className="field">
+                    A public note (optional)
+                    <textarea
+                      maxLength={300}
+                      value={publicNote}
+                      disabled={busy}
+                      onChange={(e) => setPublicNote(e.target.value)}
+                      placeholder="Something you’re happy for everyone to read."
+                    />
+                  </label>
+                  <p className="gift-privacy-copy">
+                    The site operator can link your account to this gift.
+                    Amazon’s original email may include the sender name or
+                    message you enter there. This setting only controls your
+                    public wishlist name.
+                  </p>
                 </>
               )}
-              {step === 2 && (
+              {!session ? (
+                <button className="btn btn-red full" disabled>
+                  Checking sign-in…
+                </button>
+              ) : !session.user ? (
+                <Link className="btn btn-red full" href={authHref}>
+                  Sign in to send a gift <ArrowRight size={17} />
+                </Link>
+              ) : !session.user.verified ? (
+                <>
+                  <p className="error">
+                    Verify your inbox before sending a gift.
+                  </p>
+                  <Link className="btn btn-red full" href={authHref}>
+                    Verify my inbox
+                  </Link>
+                </>
+              ) : (
+                <button
+                  className="btn btn-red full"
+                  disabled={busy || invalid}
+                  onClick={prepare}
+                >
+                  {busy
+                    ? "Preparing your gift…"
+                    : `${session.giftingLive ? "Prepare" : "Preview"} ${money(amount)}`}{" "}
+                  <ArrowRight size={17} />
+                </button>
+              )}
+            </>
+          )}
+          {step === 2 && !session?.giftingLive && (
+            <div className="gifting-preview" role="status">
+              <Mail size={24} />
+              <p>
+                You’ve chosen {money(amount)}. No gift has been sent and no
+                relay address has been created. Real gifting opens after email
+                delivery is configured and tested.
+              </p>
+              <button className="btn btn-red" onClick={onClose}>
+                Done
+              </button>
+            </div>
+          )}
+          {relay && (
+            <>
+              <p className="gift-tracking" role="status" aria-live="polite">
+                {giftStatusLabel[status] || "Checking delivery"}.{" "}
+                <Link href="/gifts">Your outgoing gifts →</Link>
+              </p>
+              {step === 2 && status === "AWAITING_EMAIL" && (
                 <>
                   <p className="drawer-copy">
-                    Copy this private relay address and paste it into the{" "}
-                    <b>recipient email</b> field on Amazon. We’ll safely deliver
-                    the gift to its owner.
+                    This address belongs to this gift attempt. Paste it into
+                    Amazon’s recipient email field and choose exactly{" "}
+                    <b>{money(amount)}</b>. Keep this address to yourself.
                   </p>
                   <label className="field">
-                    THE GIFT’S PRIVATE RELAY ADDRESS
+                    THIS GIFT’S PRIVATE RELAY ADDRESS
                     <div className="relay-box">
                       <code>{relay}</code>
                       <button
@@ -153,9 +322,7 @@ export function GiftDrawer({
                             await navigator.clipboard.writeText(relay);
                             setCopied(true);
                           } catch {
-                            setError(
-                              "Copy unavailable. Select and copy the address manually.",
-                            );
+                            setError("Select and copy the address manually.");
                           }
                         }}
                       >
@@ -166,8 +333,8 @@ export function GiftDrawer({
                   <div className="privacy-note">
                     <ShieldCheck size={20} />
                     <p>
-                      Their real email stays private. Your gift goes straight to
-                      their inbox.
+                      The recipient’s private email stays hidden. This address
+                      maps your signed-in account to their wish.
                     </p>
                   </div>
                   <a
@@ -183,7 +350,7 @@ export function GiftDrawer({
                     className="text-btn centered"
                     onClick={() => setStep(3)}
                   >
-                    I’ve already opened Amazon <ArrowRight size={14} />
+                    Read delivery instructions <ArrowRight size={14} />
                   </button>
                 </>
               )}
@@ -193,41 +360,35 @@ export function GiftDrawer({
                     <div>
                       <span>01</span>
                       <p>
-                        Set the amount to <b>{money(amount)}</b> and delivery to{" "}
-                        <b>Email</b>.
+                        Choose <b>{money(amount)}</b> and <b>Email</b> delivery
+                        on Amazon.in.
                       </p>
                     </div>
                     <div>
                       <span>02</span>
                       <p>
-                        Paste <code>{relay}</code> as the recipient.
+                        Use <code>{relay}</code> as the recipient. Don’t reuse
+                        this address for another gift.
                       </p>
                     </div>
                     <div>
                       <span>03</span>
                       <p>
-                        Set “From” to <b>Secret Santa</b>, your X handle, or a
-                        little mystery. Leave a kind note.
+                        Check the sender name and message on Amazon. The
+                        recipient will receive the original email.
                       </p>
                     </div>
                     <div>
                       <span>04</span>
                       <p>
-                        Complete your purchase on Amazon. Progress updates once
-                        their verified email arrives.
+                        Complete the purchase on Amazon. Progress changes only
+                        after the gift email passes verification and forwarding
+                        is accepted. Opening Amazon isn’t confirmation.
                       </p>
                     </div>
                   </div>
-                  <div className="success-note">
-                    <GiftIcon size={22} />
-                    <p>
-                      Your identity is yours to share.
-                      <br />
-                      The joy? That’s all theirs.
-                    </p>
-                  </div>
                   <button className="btn btn-red full" onClick={onClose}>
-                    Got it. Let’s make some magic <Check size={17} />
+                    Got it <Check size={17} />
                   </button>
                   <button
                     className="text-btn centered"
@@ -240,8 +401,8 @@ export function GiftDrawer({
             </>
           )}
           <div className="drawer-bottom">
-            <Mail size={14} /> No payments on SleighMail. No fees. Just
-            kindness.
+            <Mail size={14} /> No payments on SleighMail. Purchase only on
+            Amazon.in.
           </div>
         </>
       )}

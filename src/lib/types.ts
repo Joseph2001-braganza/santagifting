@@ -9,6 +9,7 @@ export type Gift = {
   amazonUrl: string;
   state: string;
   manualLocked: boolean;
+  createdAt: string;
   updatedAt: string;
   contributions: GiftNote[];
 };

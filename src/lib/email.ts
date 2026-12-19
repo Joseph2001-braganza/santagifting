@@ -76,7 +76,7 @@ export interface EmailForwarder {
     to: string;
     email: Inbound;
     idempotencyKey: string;
-  }): Promise<void>;
+  }): Promise<{ id: string } | void>;
 }
 export class TransactionalForwarder implements EmailForwarder {
   async forward({
@@ -108,6 +108,10 @@ export class TransactionalForwarder implements EmailForwarder {
       signal: AbortSignal.timeout(15000),
     });
     if (!response.ok) throw new ApiError(502, "EMAIL_FORWARD_FAILED");
+    const sent = z
+      .object({ id: z.string().min(1) })
+      .parse(await response.json());
+    return sent;
   }
 }
 export async function processInbound(
@@ -137,95 +141,179 @@ export async function processInbound(
   const match = email.to.toLowerCase().match(/^gift-([a-z0-9_-]+)@(.+)$/);
   if (!match || match[2] !== brand.relayDomain)
     throw new ApiError(404, "UNKNOWN_RELAY");
-  const item = await db.wishlistItem.findUnique({
+  const gift = await db.giftIntent.findUnique({
     where: { relayCode: match[1] },
-    include: { wishlist: { include: { user: true } } },
+    include: {
+      sender: true,
+      contribution: true,
+      item: { include: { wishlist: { include: { user: true } } } },
+    },
   });
-  if (!item) throw new ApiError(404, "UNKNOWN_RELAY");
-  if (!item.wishlist.user.emailVerified)
-    throw new ApiError(403, "OWNER_EMAIL_NOT_VERIFIED");
-  if (await db.contribution.findUnique({ where: { receiptHash: messageHash } }))
-    return { ok: true, duplicate: true };
-  const amountInr = parseInr(email.text || email.html || "");
-  const plain = (email.text || email.html || "").replace(/<[^>]*>/g, " ");
-  const senderAlias =
-    email.senderAlias ||
-    plain.match(/(?:^|\n)\s*From\s*:\s*([^\n]{1,100})/i)?.[1] ||
-    "Secret Santa";
-  const giftNote =
-    email.note ||
-    plain.match(
-      /(?:^|\n)\s*(?:Message|Gift note)\s*:\s*([^\n]{1,300})/i,
-    )?.[1] ||
-    "";
-  await db.messageReceipt.upsert({
-    where: { hash: messageHash },
-    create: { hash: messageHash },
-    update: {},
-  });
-  const receipt = await db.messageReceipt.findUniqueOrThrow({
-    where: { hash: messageHash },
-  });
-  if (!receipt.delivered) {
-    await forwarder.forward({
-      to: decrypt(item.wishlist.user.emailEncrypted),
-      email,
-      idempotencyKey: messageHash,
+  if (!gift) throw new ApiError(404, "UNKNOWN_RELAY");
+  const item = gift.item;
+  if (!item.wishlist.user.emailVerified || !gift.sender.emailVerified)
+    throw new ApiError(403, "EMAIL_NOT_VERIFIED");
+  if (gift.contribution) return { ok: true, duplicate: true };
+  let amountInr: number;
+  let fingerprint: string;
+  try {
+    amountInr = parseInr(email.text || email.html || "");
+    fingerprint = giftFingerprint(email.text || email.html || "");
+    if (amountInr !== gift.amountInr)
+      throw new ApiError(422, "GIFT_AMOUNT_MISMATCH");
+  } catch (e) {
+    await db.giftIntent.updateMany({
+      where: { id: gift.id, inboundMessageHash: null },
+      data: {
+        status: "NEEDS_REVIEW",
+        failureCode: e instanceof ApiError ? e.code : "UNSUPPORTED_GIFT_FORMAT",
+      },
     });
-    await db.messageReceipt.update({
-      where: { hash: messageHash },
-      data: { delivered: true },
-    });
+    throw e;
   }
-  // Atomic increment + lock + contribution. Unique receipt hash protects concurrent webhook retries.
+  // One authentic card and one inbound message can belong to only one intent.
+  try {
+    const claimed = await db.giftIntent.updateMany({
+      where: {
+        id: gift.id,
+        contribution: { is: null },
+        OR: [{ inboundMessageHash: null }, { inboundMessageHash: messageHash }],
+      },
+      data: {
+        inboundMessageHash: messageHash,
+        giftFingerprint: fingerprint,
+        verifiedAt: gift.verifiedAt || new Date(),
+        status: "FORWARDING",
+        failureCode: null,
+      },
+    });
+    if (!claimed.count) {
+      if (
+        await db.contribution.findUnique({ where: { giftIntentId: gift.id } })
+      )
+        return { ok: true, duplicate: true };
+      throw new ApiError(409, "GIFT_ALREADY_HAS_AN_EMAIL");
+    }
+  } catch (e) {
+    if (e instanceof ApiError) throw e;
+    if (e && typeof e === "object" && "code" in e && e.code === "P2002")
+      throw new ApiError(409, "GIFT_ALREADY_RECORDED");
+    throw e;
+  }
+  const currentGift = await db.giftIntent.findUniqueOrThrow({
+    where: { id: gift.id },
+  });
+  if (!currentGift.forwardedAt) {
+    // Resend guarantees idempotency for a limited time. An uncertain send older
+    // than that window needs reconciliation rather than another automatic send.
+    if (
+      currentGift.verifiedAt &&
+      Date.now() - currentGift.verifiedAt.getTime() > 23 * 3600000
+    ) {
+      await db.giftIntent.update({
+        where: { id: gift.id },
+        data: {
+          status: "NEEDS_REVIEW",
+          failureCode: "DELIVERY_RECONCILIATION_REQUIRED",
+        },
+      });
+      throw new ApiError(409, "DELIVERY_RECONCILIATION_REQUIRED");
+    }
+    try {
+      const sent = await forwarder.forward({
+        to: decrypt(item.wishlist.user.emailEncrypted),
+        email,
+        idempotencyKey: hash(gift.id),
+      });
+      await db.giftIntent.update({
+        where: { id: gift.id },
+        data: {
+          forwardedAt: new Date(),
+          providerMessageId: sent?.id || null,
+          failureCode: null,
+        },
+      });
+    } catch {
+      await db.giftIntent.update({
+        where: { id: gift.id },
+        data: {
+          status: "DELIVERY_FAILED",
+          failureCode: "EMAIL_FORWARD_FAILED",
+        },
+      });
+      throw new ApiError(502, "EMAIL_FORWARD_FAILED");
+    }
+  }
   try {
     return await db.$transaction(async (tx) => {
       const existing = await tx.contribution.findUnique({
-        where: { receiptHash: messageHash },
+        where: { giftIntentId: gift.id },
       });
       if (existing) return { ok: true, duplicate: true };
       const current = await tx.wishlistItem.update({
         where: { id: item.id },
         data: { fundedInr: { increment: amountInr } },
       });
-      const fundedInr = current.fundedInr;
       await tx.contribution.create({
         data: {
           itemId: item.id,
+          giftIntentId: gift.id,
           receiptHash: messageHash,
           amountInr,
-          senderAlias: sanitize(senderAlias) || "Secret Santa",
-          message: sanitize(giftNote),
+          senderAlias: gift.anonymous
+            ? "Secret Santa"
+            : sanitize(gift.sender.name),
+          message: sanitize(gift.publicNote),
           verifiedByDkim: true,
           forwarded: true,
           overfunded:
-            fundedInr - amountInr >= current.targetInr || current.manualLocked,
+            current.fundedInr - amountInr >= current.targetInr ||
+            current.manualLocked,
         },
       });
       await tx.wishlistItem.update({
         where: { id: item.id },
         data: {
-          state: fundedInr >= current.targetInr ? "FUNDED_LOCKED" : "ACTIVE",
+          state:
+            current.fundedInr >= current.targetInr ? "FUNDED_LOCKED" : "ACTIVE",
         },
       });
       await tx.wishlist.update({
         where: { id: item.wishlistId },
         data: { updatedAt: new Date() },
       });
+      const latestGift = await tx.giftIntent.findUniqueOrThrow({
+        where: { id: gift.id },
+      });
+      await tx.giftIntent.update({
+        where: { id: gift.id },
+        data: { status: latestGift.deliveredAt ? "DELIVERED" : "FORWARDED" },
+      });
       return {
         ok: true,
         duplicate: false,
         forwarded: true,
-        fundedInr,
-        locked: fundedInr >= current.targetInr,
+        fundedInr: current.fundedInr,
+        locked: current.fundedInr >= current.targetInr,
         simulated: isDev(),
       };
     });
   } catch (e) {
-    if (
-      await db.contribution.findUnique({ where: { receiptHash: messageHash } })
-    )
+    if (await db.contribution.findUnique({ where: { giftIntentId: gift.id } }))
       return { ok: true, duplicate: true };
     throw e;
   }
+}
+
+export function giftFingerprint(body: string) {
+  const plain = body.replace(/<[^>]*>/g, " ").replace(/&nbsp;/g, " ");
+  const codes = [
+    ...plain.matchAll(
+      /\b(?:claim\s*code|gift\s*card\s*code)\s*:?\s*([A-Z0-9]{4,6}(?:-[A-Z0-9]{4,6}){2,3}|[A-Z0-9]{14,20})\b/gi,
+    ),
+  ].map((m) => m[1].replaceAll("-", "").toUpperCase());
+  const unique = [...new Set(codes)];
+  if (unique.length !== 1) throw new ApiError(422, "UNSUPPORTED_GIFT_FORMAT");
+  // Only a one-way fingerprint persists; the redeemable code is never logged.
+  return hash(`amazon-gift:${unique[0]}`);
 }

@@ -23,7 +23,7 @@ export function Simulator({
     [id, setId] = useState(wishlist.items[0]?.id || ""),
     [amount, setAmount] = useState(500),
     [alias, setAlias] = useState("Secret Santa"),
-    [note, setNote] = useState("A little magic, just for you. Happy holidays!"),
+    [note, setNote] = useState("Happy holidays!"),
     [busy, setBusy] = useState(false),
     [logs, setLogs] = useState<{ error: boolean; text: string }[]>([]);
   const close = useCallback(() => setOpen(false), []);
@@ -77,8 +77,8 @@ export function Simulator({
         drawer
       >
         <p className="modal-subtitle">
-          Test the complete signed webhook flow. No purchases, no real emails,
-          just festive science.
+          Sign in as this wishlist’s owner to test the signed webhook flow. No
+          purchases, no real emails, just festive science.
         </p>
         <div className="sandbox-badge">
           <Terminal size={15} /> DEVELOPMENT ONLY · MOCK EMAIL RELAY
@@ -99,7 +99,7 @@ export function Simulator({
             type="number"
             value={amount}
             min="1"
-            max="1000000"
+            max="5000"
             onChange={(e) => setAmount(Number(e.target.value))}
           />
         </label>

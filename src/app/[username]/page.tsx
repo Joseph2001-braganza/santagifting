@@ -13,9 +13,9 @@ export async function generateMetadata({
   if (!w) return { title: "Wishlist not found" };
   const image = `/api/og/wishlist/${w.username}?v=${new Date(w.updatedAt).getTime()}`;
   return {
-    title: `${w.name}’s little wishlist`,
+    title: `${w.name}’s Christmas wishlist`,
     description: w.bio,
-    openGraph: { title: `A little wish for ${w.name}`, images: [image] },
+    openGraph: { title: `A Christmas wish for ${w.name}`, images: [image] },
     twitter: { card: "summary_large_image", images: [image] },
   };
 }

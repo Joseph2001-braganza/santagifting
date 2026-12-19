@@ -17,7 +17,7 @@ export async function generateMetadata({
   const image = `/api/og/item/${item.id}?v=${item.updatedAt.getTime()}`;
   return {
     title: item.title,
-    description: `${money(item.fundedInr)} of ${money(item.targetInr)} · Send a little joy.`,
+    description: `${money(item.fundedInr)} of ${money(item.targetInr)} · Send an Amazon.in e-gift card.`,
     openGraph: { images: [image] },
     twitter: { card: "summary_large_image", images: [image] },
   };

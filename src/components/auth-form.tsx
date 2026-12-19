@@ -13,9 +13,11 @@ import { IndiaStamp } from "./wish-letter";
 export function AuthForm({
   dev,
   initialLogin,
+  nextPath = "/dashboard",
 }: {
   dev: boolean;
   initialLogin: boolean;
+  nextPath?: string;
 }) {
   const [login, setLogin] = useState(initialLogin),
     [busy, setBusy] = useState(false),
@@ -40,7 +42,7 @@ export function AuthForm({
         setLogin(true);
         return;
       }
-      router.push("/dashboard");
+      router.push(nextPath);
       router.refresh();
     } catch (e) {
       setError((e as Error).message);
@@ -57,8 +59,7 @@ export function AuthForm({
             THE CHRISTMAS POST OFFICE
           </span>
           <h1>
-            Every wish starts
-            <br />
+            Every wish starts <br />
             with <em>a letter.</em>
           </h1>
           <p>

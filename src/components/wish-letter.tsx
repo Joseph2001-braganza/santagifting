@@ -104,6 +104,11 @@ export function WishLetter({
             />
           </div>
           <p className="letter-reason">{item.note}</p>
+          {featured && (
+            <p className="letter-signoff">
+              <span>From,</span> {owner.split(" ")[0]}
+            </p>
+          )}
         </div>
         <div className="letter-funding">
           <div className="letter-amount">

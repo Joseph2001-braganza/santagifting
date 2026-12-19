@@ -1,0 +1,46 @@
+# Gift delivery and the private ledger
+
+## What is implemented
+
+1. A sender must sign in and verify their inbox. A session cookie, not a supplied user ID, identifies them.
+2. `POST /api/gifts` validates an integer amount of ₹1–₹5,000, a public-alias preference and optional public note. The server looks up the recipient through the wish. Unknown ownership/status fields are rejected.
+3. Each gift attempt receives a random 144-bit relay token. A request key makes a double submission idempotent; a new attempt gets a new address. The old per-wish relay endpoint never reveals an address.
+4. `/api/webhooks/resend` verifies the original request with Svix. It fetches canonical email content and provider authentication results directly from Resend, then retrieves the original message and verifies its DKIM signature with mailauth. The signed From, To, Subject and Message-ID must be present and bind the message to this gift. SPF, DKIM and DMARC must pass; the signing domain must exactly match an explicitly allowed Amazon sender domain. Unknown formats are rejected for review, not guessed.
+5. The actual amount must match the gift attempt. A hashed gift-code fingerprint, original message hash and unique contribution per intent prevent duplicate credit. No redeemable gift code is stored in the app's database.
+6. The email is forwarded to the recipient's encrypted private address using a stable provider idempotency key. Only after forwarding is accepted does a transaction insert the contribution and increment progress. A forwarding failure cannot increment progress. After the provider's idempotency window, uncertain sends require manual reconciliation rather than an automatic resend.
+7. The ledger distinguishes awaiting email, verification/forwarding, accepted forwarding, confirmed delivery to the destination mail server, delivery failure and review. A delivered event is not proof that the user read or redeemed the card. Progress means verified card value received and forwarded, not item purchase or current card balance.
+
+A purchase made with someone else's Amazon account cannot be linked to a verified Amazon payer identity. We track the app account that created the relay address. Warn users not to share or reuse that address. If Amazon reissues a gift card with a new code or a second card arrives at a used address, reconcile it with the provider before making any correction; never add credit by accepting a sender's assertion.
+
+## Render configuration
+
+Keep `RELAY_LIVE=false` until a controlled end-to-end delivery has succeeded.
+
+- Deploy the committed migrations, including `20261219020000_gift_intents_and_admin`.
+- Verify a sending domain in Resend and set `RESEND_API_KEY` and `FORWARD_FROM` privately on Render. The `onboarding@resend.dev` test sender cannot deliver to arbitrary recipients.
+- Enable receiving for your chosen domain/subdomain (or use your account's receiving-only `<id>.resend.app` domain). Set `RELAY_DOMAIN` to the exact lowercase receiving hostname, with no `@` or URL prefix.
+- In Resend add `https://YOUR-APP/api/webhooks/resend` and subscribe to `email.received`, `email.delivered`, `email.bounced` and `email.failed`. Store its signing secret in `RESEND_WEBHOOK_SECRET`, not in source control or chat.
+- Keep `NEXT_PUBLIC_DEV_MODE=false` in production. The previous normalized webhook endpoint is development-only; Resend must use the new endpoint.
+- Register separate real sender and recipient accounts and verify both inboxes. Check an authenticated Amazon email sample against the parser before making any paid test. The initial parser is intentionally conservative about gift-code labels and ambiguous amounts. An unsupported legitimate template needs a reviewed parser update, not relaxed authentication.
+- Enable live mode only for the controlled test, confirm private forwarding, one funding update on retries, delivery status, and anonymous public serialization. Review provider account permissions, storage/retention and bounce handling before publishing the site broadly.
+
+Emails with permanently unsupported formatting or failed authentication receive an acknowledged rejection so the provider doesn't retry forever. The original remains in the provider account for support. Temporary failures return a retryable error. Monitor rejected and failed deliveries in the provider dashboard; the app does not expose original email contents.
+
+## Assigning the administrator
+
+The intended handle is `joseph1409_jane_1903`. It was not registered when this change was prepared. No default admin password or automatic username-based promotion exists.
+
+1. Register that account and verify its inbox in the actual deployment.
+2. From a trusted shell connected to that deployment's database, run `npm run admin:lookup -- joseph1409_jane_1903`.
+3. Confirm that the account is yours. Put the returned ID in Render's private `ADMIN_USER_IDS` variable and redeploy. Separate multiple IDs with commas only if deliberately granting another administrator access.
+4. Sign in and open `/admin`. The matching private API is `/api/admin/gifts`. Removing the ID revokes access on subsequent requests, even with an existing session.
+
+The admin dashboard is read-only and paginated, with status filters. Every successful ledger read records an audit entry. It shows app sender/recipient identities, the wish, expected and verified amounts, status and timestamps. It shows decrypted sender and recipient inbox addresses only after admin authorization. It omits email contents, relay tokens and claim codes. Do not manually change funding or verification flags through database tools to make a gift appear successful.
+
+The sender's own private history is `/gifts`. Another user cannot retrieve their gift records. Public wishlists expose only the chosen public alias, sanitized explicit public note and contribution amount. They do not expose intent IDs, account mapping, relay tokens or private emails. Forwarding the original Amazon email can reveal the name/message entered on Amazon; the alias option promises anonymity on the public wishlist only.
+
+## Security boundaries and operations
+
+Prisma uses parameterized queries; there are no raw SQL endpoints. All identifiers and limits are validated server-side. React escapes displayed text; public notes are also sanitized. Mutations check the configured same origin and require verified sessions. Cookies are HttpOnly, SameSite=Lax, and Secure in production. API responses and private pages are not publicly cached. Database-backed throttles apply across Render instances to account and gift creation; put an edge/WAF limit ahead of the app for volumetric abuse as well. Keep Render/provider accounts protected with MFA, encrypt backups and restrict database access. Never log webhook bodies, download URLs or private inbox addresses.
+
+This is application hardening, not a guarantee of zero vulnerabilities or a substitute for an independent security review. Amazon policy approval and real gift format/delivery verification are operational launch requirements; the app cannot validate redemption or guarantee that an Amazon card remains redeemable.

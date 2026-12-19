@@ -8,10 +8,14 @@ import {
   signPayload,
   verifySignature,
   processInbound,
+  giftFingerprint,
   type Inbound,
   type EmailForwarder,
 } from "../src/lib/email";
 import { db } from "../src/lib/db";
+import { createGiftIntent } from "../src/lib/gift-intents";
+import { giftIntentInput } from "../src/lib/gift-intents";
+import { getWishlist } from "../src/lib/wishlist";
 import { encrypt, hash, opaqueCode, passwordHash } from "../src/lib/crypto";
 
 test("amount parsing handles Indian grouping, HTML and rejects ambiguity", () => {
@@ -42,12 +46,12 @@ test("webhook signature requires authentic, fresh request bytes", () => {
   assert.throws(() => verifySignature(raw, "NaN", sig));
   assert.throws(() => verifySignature(raw, timestamp, null));
 });
-test("real relay transaction: spoof rejection, retry, lock, concurrent duplicates, bonus and sanitized metadata", async () => {
+test("verified sender mapping, amount checking, duplicate cards and delivery retries", async () => {
   const id = `test_${randomUUID().replaceAll("-", "").slice(0, 12)}`;
-  const user = await db.user.create({
+  const owner = await db.user.create({
     data: {
       username: id,
-      name: "Test Owner",
+      name: "Private Recipient",
       emailVerified: true,
       emailEncrypted: encrypt(`${id}@example.com`),
       emailHash: hash(`${id}@example.com`),
@@ -56,10 +60,10 @@ test("real relay transaction: spoof rejection, retry, lock, concurrent duplicate
         create: {
           items: {
             create: {
-              title: "Test Wish",
+              title: "Test wish",
               category: "TEST",
               targetInr: 1000,
-              note: "Test note",
+              note: "Test",
               amazonUrl: "https://www.amazon.in/",
               imageUrl: "/images/keyboard.svg",
               relayCode: opaqueCode(),
@@ -70,10 +74,32 @@ test("real relay transaction: spoof rejection, retry, lock, concurrent duplicate
     },
     include: { wishlist: { include: { items: true } } },
   });
-  const item = user.wishlist!.items[0];
-  const make = (amount: number): Inbound => ({
+  const sender = await db.user.create({
+    data: {
+      username: `s_${id}`,
+      name: "Private Sender",
+      emailVerified: true,
+      emailEncrypted: encrypt(`s_${id}@example.com`),
+      emailHash: hash(`s_${id}@example.com`),
+      passwordHash: passwordHash("test-password-123"),
+    },
+  });
+  const item = owner.wishlist!.items[0];
+  const input = () =>
+    giftIntentInput.parse({
+      itemId: item.id,
+      amountInr: 500,
+      anonymous: true,
+      publicNote: "Enjoy! <script>bad</script>",
+      requestKey: randomUUID(),
+    });
+  const make = (
+    relayCode: string,
+    amount = 500,
+    code = `${opaqueCode().slice(0, 4)}-${opaqueCode().slice(0, 6)}-${opaqueCode().slice(0, 4)}`,
+  ): Inbound => ({
     messageId: randomUUID(),
-    to: `gift-${item.relayCode}@${process.env.RELAY_DOMAIN || "gifts.sleighmail.in"}`,
+    to: `gift-${relayCode}@${process.env.RELAY_DOMAIN || "gifts.sleighmail.in"}`,
     fromDomain: "gc.email.amazon.in",
     authentication: {
       spf: "pass",
@@ -81,71 +107,140 @@ test("real relay transaction: spoof rejection, retry, lock, concurrent duplicate
       dmarc: "pass",
       dkimDomain: "gc.email.amazon.in",
     },
-    text: `Amazon Gift Card INR ${amount}. Claim code ABCD-EFGHIJ-KLMN`,
-    senderAlias: "Secret Santa",
-    note: "Enjoy! ABCD-EFGHIJ-KLMN",
+    text: `Amazon.in Gift Card INR ${amount}. Claim code ${code.toUpperCase()}`,
+    senderAlias: "Do not publish this identity",
+    note: "Do not publish this private email note",
     subject: "Gift",
   });
   let forwards = 0;
   const forwarder: EmailForwarder = {
-    async forward(input) {
-      assert.equal(input.to, `${id}@example.com`);
-      assert(input.email.text.includes("ABCD-EFGHIJ-KLMN"));
+    async forward(value) {
+      assert.equal(value.to, `${id}@example.com`);
+      assert.match(value.email.text, /Claim code/);
       forwards++;
+      return { id: randomUUID() };
     },
   };
   try {
-    const spam = make(5000);
-    spam.authentication.dkim = "fail";
     await assert.rejects(
-      () => processInbound(spam, forwarder),
-      /DKIM_VERIFICATION_FAILED/,
+      createGiftIntent({ ...sender, emailVerified: false }, input()),
+      /Verify your email/,
     );
-    assert.equal(forwards, 0);
+    await assert.rejects(createGiftIntent(owner, input()), /someone else/);
+    await assert.rejects(
+      createGiftIntent(sender, { ...input(), itemId: "coffee' OR 1=1 --" }),
+      /Wish not found/,
+    );
+    const firstInput = input();
+    const [first, repeated] = await Promise.all([
+      createGiftIntent(sender, firstInput),
+      createGiftIntent(sender, firstInput),
+    ]);
+    assert.equal(first.id, repeated.id);
+    const second = await createGiftIntent(sender, input());
+    assert.notEqual(first.relayCode, second.relayCode);
+    assert(first.relayCode.length >= 32);
     assert.equal(
       (await db.wishlistItem.findUniqueOrThrow({ where: { id: item.id } }))
         .fundedInr,
       0,
     );
-    const first = make(500);
-    await processInbound(first, forwarder);
-    await processInbound(first, forwarder);
+    const spam = make(first.relayCode);
+    spam.authentication.dkim = "fail";
+    await assert.rejects(
+      processInbound(spam, forwarder),
+      /DKIM_VERIFICATION_FAILED/,
+    );
+    await assert.rejects(
+      processInbound(make(first.relayCode, 250), forwarder),
+      /GIFT_AMOUNT_MISMATCH/,
+    );
+    assert.equal(forwards, 0);
+    assert.equal(
+      (await db.giftIntent.findUniqueOrThrow({ where: { id: first.id } }))
+        .status,
+      "NEEDS_REVIEW",
+    );
+    const receipt = make(first.relayCode);
+    await processInbound(receipt, forwarder);
+    await processInbound(receipt, forwarder);
     assert.equal(forwards, 1);
-    await assert.rejects(() =>
-      processInbound(make(500), {
+    assert.equal(
+      (await db.wishlistItem.findUniqueOrThrow({ where: { id: item.id } }))
+        .fundedInr,
+      500,
+    );
+    const forwarded = await db.giftIntent.findUniqueOrThrow({
+      where: { id: first.id },
+    });
+    assert.equal(forwarded.status, "FORWARDED");
+    assert(forwarded.verifiedAt);
+    assert(forwarded.forwardedAt);
+    const replay = {
+      ...receipt,
+      messageId: randomUUID(),
+      to: `gift-${second.relayCode}@${process.env.RELAY_DOMAIN || "gifts.sleighmail.in"}`,
+    };
+    await assert.rejects(
+      processInbound(replay, forwarder),
+      /GIFT_ALREADY_RECORDED/,
+    );
+    const finish = make(second.relayCode);
+    await assert.rejects(
+      processInbound(finish, {
         async forward() {
           throw new Error("provider outage");
         },
       }),
+      /EMAIL_FORWARD_FAILED/,
     );
     assert.equal(
       (await db.wishlistItem.findUniqueOrThrow({ where: { id: item.id } }))
         .fundedInr,
       500,
     );
-    const finish = make(500);
+    // Concurrent retries count the intent once; the provider receives a stable idempotency key.
+    const keys = new Set<string>();
+    const retryForwarder: EmailForwarder = {
+      async forward(value) {
+        keys.add(value.idempotencyKey);
+        return { id: "provider-second" };
+      },
+    };
     await Promise.all([
-      processInbound(finish, forwarder),
-      processInbound(finish, forwarder),
+      processInbound(finish, retryForwarder),
+      processInbound(finish, retryForwarder),
     ]);
+    assert.equal(keys.size, 1);
     const funded = await db.wishlistItem.findUniqueOrThrow({
-      where: { id: item.id },
-    });
-    assert.equal(funded.fundedInr, 1000);
-    assert.equal(funded.state, "FUNDED_LOCKED");
-    await processInbound(make(250), forwarder);
-    const last = await db.wishlistItem.findUniqueOrThrow({
       where: { id: item.id },
       include: { contributions: true },
     });
-    assert.equal(last.fundedInr, 1250);
-    assert.equal(last.contributions.length, 3);
-    assert(last.contributions.some((c) => c.overfunded));
-    assert(
-      last.contributions.every((c) => !JSON.stringify(c).includes("ABCD")),
+    assert.equal(funded.fundedInr, 1000);
+    assert.equal(funded.state, "FUNDED_LOCKED");
+    assert.equal(funded.contributions.length, 2);
+    assert(funded.contributions.every((c) => c.senderAlias === "Secret Santa"));
+    assert(funded.contributions.every((c) => !c.message.includes("<script>")));
+    const publicWish = JSON.stringify(await getWishlist(id));
+    for (const secret of [
+      sender.id,
+      sender.username,
+      sender.name,
+      first.relayCode,
+      first.id,
+      sender.emailEncrypted,
+      "Do not publish",
+      "Claim code",
+    ]) {
+      assert(!publicWish.includes(secret), `public data exposed private field`);
+    }
+    assert.equal(
+      giftFingerprint("Claim code ABCD-EFGHIJ-KLMN"),
+      giftFingerprint("claim code ABCDEFGHIJKLMN"),
     );
   } finally {
-    await db.user.delete({ where: { id: user.id } });
+    await db.giftIntent.deleteMany({ where: { senderId: sender.id } });
+    await db.user.deleteMany({ where: { id: { in: [owner.id, sender.id] } } });
     await db.$disconnect();
   }
 });

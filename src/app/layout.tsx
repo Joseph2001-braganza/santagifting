@@ -1,18 +1,22 @@
 import type { Metadata } from "next";
+import "@fontsource-variable/lora";
+import "@fontsource-variable/lora/wght-italic.css";
+import "@fontsource-variable/source-sans-3";
 import "./globals.css";
 import "./santa-home.css";
+import "./typography.css";
 import { brand } from "@/lib/config";
 export const metadata: Metadata = {
   metadataBase: new URL(brand.url),
   title: {
-    default: "SleighMail — A little wish. A little magic.",
+    default: "SleighMail — The Christmas post office",
     template: "%s · SleighMail",
   },
   description:
-    "Little wishes. Secret Santas. Real joy. Share your wishlist and let a little kindness find its way to you.",
+    "Share one thoughtful wish or send someone an Amazon.in e-gift card. A Christmas post office, with love from India.",
   icons: { icon: "/icon.svg" },
   openGraph: {
-    title: "SleighMail — Send a little magic.",
+    title: "SleighMail — Whose Santa will you be?",
     images: ["/api/og/wishlist/aarav"],
   },
   twitter: { card: "summary_large_image", images: ["/api/og/wishlist/aarav"] },

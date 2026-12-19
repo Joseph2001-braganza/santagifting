@@ -39,5 +39,4 @@ export function verifyPassword(password: string, stored: string) {
   const expected = Buffer.from(hash, "hex");
   return expected.length === check.length && timingSafeEqual(expected, check);
 }
-export const opaqueCode = () =>
-  randomBytes(6).toString("base64url").toLowerCase();
+export const opaqueCode = () => randomBytes(18).toString("hex");
