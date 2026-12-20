@@ -51,6 +51,24 @@ export function parseInr(body: string) {
     .replace(/<[^>]*>/g, " ")
     .replace(/&(?:#8377|#x20b9);/gi, "₹")
     .replace(/&nbsp;/g, " ");
+  // Prefer the explicit card-value sentence over unrelated limits in the footer.
+  const stated = [
+    ...clean.matchAll(
+      /you(?:['’]ve| have)\s+received\s+(?:an?\s+)?(?:₹|Rs\.?|INR)\s*([\d,]+(?:\.\d{1,2})?)\s+Amazon\s+Pay\s+Gift\s+Card\b/gi,
+    ),
+  ];
+  if (stated.length) {
+    const values = stated.map((match) => Number(match[1].replaceAll(",", "")));
+    if (
+      values.some(
+        (value) =>
+          !Number.isSafeInteger(value) || value <= 0 || value > 1000000,
+      ) ||
+      new Set(values).size !== 1
+    )
+      throw new ApiError(422, "AMBIGUOUS_OR_MISSING_INR_AMOUNT");
+    return values[0];
+  }
   const amounts = [
     ...clean.matchAll(/(?:₹|Rs\.?|INR)\s*([\d,]+(?:\.\d{1,2})?)/gi),
   ]

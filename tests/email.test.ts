@@ -27,6 +27,28 @@ test("amount parsing handles Indian grouping, HTML and rejects ambiguity", () =>
   assert.throws(() => parseInr("₹0"));
   assert.throws(() => parseInr("INR 12.50"));
 });
+test("Amazon Pay card value is distinct from footer limits", () => {
+  assert.equal(
+    parseInr(
+      "You’ve received a ₹15.00 Amazon Pay Gift Card. Terms: maximum INR 10,000.",
+    ),
+    15,
+  );
+  assert.equal(
+    parseInr(
+      "You've received a <b>&#8377;15.00</b> Amazon Pay Gift Card. INR 500 limit.",
+    ),
+    15,
+  );
+  assert.throws(() =>
+    parseInr(
+      "You've received a ₹15.00 Amazon Pay Gift Card. You've received a ₹20.00 Amazon Pay Gift Card.",
+    ),
+  );
+  assert.throws(() =>
+    parseInr("You've received a ₹15.50 Amazon Pay Gift Card. INR 500 limit."),
+  );
+});
 test("gift claim codes, private email and links are redacted", () => {
   const result = sanitize(
     "<b>Thanks</b> ABCD-EFGHIJ-KLMN https://amazon.in/claim?code=ABCD a@example.com",
