@@ -196,10 +196,37 @@ export async function handleResendEvent(event: unknown) {
       }),
     );
   } catch (e) {
-    if (e instanceof ApiError && e.status < 500)
-      await db.rejectedEmailLog.create({
-        data: { messageHash: hash(email.message_id), reason: e.code },
-      });
     throw e;
+  }
+}
+
+// Only called after provider signature verification; never persist mail bodies or codes.
+export async function processResendNotification(
+  event: unknown,
+  handle = handleResendEvent,
+) {
+  try {
+    return await handle(event);
+  } catch (error) {
+    const parsed = z
+      .object({
+        type: z.literal("email.received"),
+        data: z.object({ email_id: z.uuid() }),
+      })
+      .safeParse(event);
+    if (parsed.success) {
+      try {
+        await db.rejectedEmailLog.create({
+          data: {
+            messageHash: hash(parsed.data.data.email_id),
+            reason:
+              error instanceof ApiError
+                ? error.code
+                : "EMAIL_PROCESSING_FAILED",
+          },
+        });
+      } catch {}
+    }
+    throw error;
   }
 }

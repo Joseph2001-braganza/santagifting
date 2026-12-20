@@ -91,7 +91,13 @@ export async function adminLedger(query: { status?: string; after?: string }) {
   await db.adminAudit.create({
     data: { actorId: admin.id, action: "GIFT_LEDGER_READ" },
   });
+  const failures = await db.rejectedEmailLog.findMany({
+    orderBy: { receivedAt: "desc" },
+    take: 30,
+    select: { id: true, messageHash: true, reason: true, receivedAt: true },
+  });
   return {
+    failures,
     rows: rows.slice(0, 50),
     next: rows.length > 50 ? rows[49].id : null,
     stats: {

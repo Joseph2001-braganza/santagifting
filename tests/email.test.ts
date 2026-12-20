@@ -271,3 +271,54 @@ test("verified sender mapping, amount checking, duplicate cards and delivery ret
     await db.$disconnect();
   }
 });
+
+test("explicit gift formats support entities and labels while unknown or conflicting values are rejected", () => {
+  for (const body of [
+    "You've received a Rs. 15.00 Amazon Pay Gift Card",
+    "You&rsquo;ve received a &#x20b9;15.00 Amazon Pay Gift Card",
+    "Amazon.in Gift Card worth INR 15",
+    "Gift Card Value: ₹15.00",
+    "Amount of your Amazon Pay Gift Card: INR 15",
+  ])
+    assert.equal(parseInr(body + ". Terms: INR 10,000 maximum", true), 15);
+  assert.throws(() =>
+    parseInr("Gift Card Value: ₹15. Gift Card Amount: INR 20", true),
+  );
+  assert.throws(() => parseInr("Terms: INR 15 maximum", true));
+  assert.throws(() => parseInr("Gift Card Amount: INR 1,2,3", true));
+  assert.throws(() => parseInr("Gift Card Amount: ₹15.50", true));
+});
+
+test("verified-notification failures are retained as safe admin diagnostics", async () => {
+  const { processResendNotification } =
+    await import("../src/lib/resend-inbound");
+  const { ApiError } = await import("../src/lib/http");
+  const id = randomUUID();
+  const messageHash = hash(id);
+  const event = { type: "email.received", data: { email_id: id } };
+  try {
+    await assert.rejects(
+      processResendNotification(event, async () => {
+        throw new ApiError(422, "UNSUPPORTED_GIFT_FORMAT");
+      }),
+      /UNSUPPORTED_GIFT_FORMAT/,
+    );
+    await assert.rejects(
+      processResendNotification(event, async () => {
+        throw new Error("private email and claim code must not be logged");
+      }),
+      /private email/,
+    );
+    const rows = await db.rejectedEmailLog.findMany({
+      where: { messageHash },
+      orderBy: { receivedAt: "asc" },
+    });
+    assert.equal(rows.length, 2);
+    assert(rows.some((row) => row.reason === "UNSUPPORTED_GIFT_FORMAT"));
+    assert(rows.some((row) => row.reason === "EMAIL_PROCESSING_FAILED"));
+    assert(!JSON.stringify(rows).includes("private email"));
+  } finally {
+    await db.rejectedEmailLog.deleteMany({ where: { messageHash } });
+    await db.$disconnect();
+  }
+});

@@ -1,11 +1,14 @@
-import { verifyResendEvent, handleResendEvent } from "@/lib/resend-inbound";
+import {
+  verifyResendEvent,
+  processResendNotification,
+} from "@/lib/resend-inbound";
 import { ApiError, errorResponse, readBody } from "@/lib/http";
 export const runtime = "nodejs";
 export async function POST(req: Request) {
   try {
     const event = verifyResendEvent(await readBody(req, 65536), req.headers);
     try {
-      return Response.json(await handleResendEvent(event));
+      return Response.json(await processResendNotification(event));
     } catch (e) {
       // Acknowledge permanent rejections; retain the original in the provider.
       // Outages remain retryable. No message contents are returned or logged.

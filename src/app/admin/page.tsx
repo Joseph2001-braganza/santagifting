@@ -25,7 +25,7 @@ export default async function Admin({
     !giftStatuses.includes(query.status as (typeof giftStatuses)[number])
   )
     notFound();
-  const { rows, next, stats } = await adminLedger(query);
+  const { rows, next, stats, failures } = await adminLedger(query);
   return (
     <div className="santa-home">
       <Header festive />
@@ -164,6 +164,41 @@ export default async function Admin({
             Older gifts →
           </Link>
         )}
+        <section aria-labelledby="failed-email-title">
+          <h2 id="failed-email-title">Email processing failures</h2>
+          <p>
+            Recent rejected or failed attempts. A successful webhook response
+            does not mean the gift was processed. Replayed attempts may appear
+            more than once; no raw email or gift code is stored here.
+          </p>
+          <div className="ledger-table-wrap">
+            <table className="ledger-table">
+              <thead>
+                <tr>
+                  <th>Recorded (India time)</th>
+                  <th>Reason</th>
+                  <th>Safe reference</th>
+                </tr>
+              </thead>
+              <tbody>
+                {failures.map((failure) => (
+                  <tr key={failure.id}>
+                    <td>
+                      {failure.receivedAt.toLocaleString("en-IN", {
+                        timeZone: "Asia/Kolkata",
+                      })}
+                    </td>
+                    <td>{failure.reason.replaceAll("_", " ")}</td>
+                    <td>{failure.messageHash.slice(0, 16)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            {!failures.length && (
+              <p className="ledger-empty">No processing failures recorded.</p>
+            )}
+          </div>
+        </section>
         <p className="ledger-footnote">
           Private email addresses are visible only to authorized administrators.
           Redeemable gift codes are omitted. Sender identity means the account

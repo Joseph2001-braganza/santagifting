@@ -46,38 +46,49 @@ export function verifySignature(
   if (!timingSafeEqual(expected, Buffer.from(signature, "hex")))
     throw new ApiError(401, "INVALID_WEBHOOK_SIGNATURE");
 }
-export function parseInr(body: string) {
+export function parseInr(body: string, requireGiftLabel = false) {
   const clean = body
+    .replace(/<(script|style)\b[^>]*>[\s\S]*?<\/\1>/gi, " ")
     .replace(/<[^>]*>/g, " ")
-    .replace(/&(?:#8377|#x20b9);/gi, "₹")
-    .replace(/&nbsp;/g, " ");
-  // Prefer the explicit card-value sentence over unrelated limits in the footer.
-  const stated = [
-    ...clean.matchAll(
-      /you(?:['’]ve| have)\s+received\s+(?:an?\s+)?(?:₹|Rs\.?|INR)\s*([\d,]+(?:\.\d{1,2})?)\s+Amazon\s+Pay\s+Gift\s+Card\b/gi,
-    ),
+    .replace(/&(?:#8377|#x20b9|rupee);/gi, "₹")
+    .replace(/&(?:nbsp|#160|#xA0);/gi, " ")
+    .replace(/&(?:rsquo|#8217|#x2019);/gi, "’")
+    .replace(/\s+/g, " ");
+  const currency =
+    "(?:₹|Rs\\.?|INR)\\s*([0-9][0-9,]*(?:\\.[0-9]{1,2})?)(?![0-9,]|\\.[0-9])";
+  const patterns = [
+    `you(?:['’]ve| have) received (?:an? )?${currency} Amazon(?: Pay|\\.in)? (?:e[- ]?)?Gift Card`,
+    `Amazon(?: Pay|\\.in)? (?:e[- ]?)?Gift Card(?: worth| value| amount| balance)?\\s*[:=–-]?\\s*${currency}`,
+    `(?:Gift Card (?:Value|Amount)|(?:Value|Amount) of (?:your |the )?(?:Amazon(?: Pay)? )?Gift Card)\\s*[:=–-]\\s*${currency}`,
   ];
-  if (stated.length) {
-    const values = stated.map((match) => Number(match[1].replaceAll(",", "")));
+  const stated = patterns.flatMap((pattern) => [
+    ...clean.matchAll(new RegExp(pattern, "gi")),
+  ]);
+  const matches = stated.length
+    ? stated
+    : requireGiftLabel
+      ? []
+      : [...clean.matchAll(new RegExp(currency, "gi"))];
+  const values = matches.map((match) => {
+    const text = match[1];
     if (
-      values.some(
-        (value) =>
-          !Number.isSafeInteger(value) || value <= 0 || value > 1000000,
-      ) ||
-      new Set(values).size !== 1
+      text.includes(",") &&
+      !/^(?:[0-9]{1,3}(?:,[0-9]{3})+|[0-9]{1,2}(?:,[0-9]{2})*,[0-9]{3})(?:\.[0-9]{1,2})?$/.test(
+        text,
+      )
     )
-      throw new ApiError(422, "AMBIGUOUS_OR_MISSING_INR_AMOUNT");
-    return values[0];
-  }
-  const amounts = [
-    ...clean.matchAll(/(?:₹|Rs\.?|INR)\s*([\d,]+(?:\.\d{1,2})?)/gi),
-  ]
-    .map((m) => Number(m[1].replace(/,/g, "")))
-    .filter((n) => Number.isSafeInteger(n) && n > 0 && n <= 1000000);
-  const unique = [...new Set(amounts)];
-  if (unique.length !== 1)
+      return NaN;
+    return Number(text.replaceAll(",", ""));
+  });
+  if (
+    !values.length ||
+    values.some(
+      (value) => !Number.isSafeInteger(value) || value <= 0 || value > 1000000,
+    ) ||
+    new Set(values).size !== 1
+  )
     throw new ApiError(422, "AMBIGUOUS_OR_MISSING_INR_AMOUNT");
-  return unique[0];
+  return values[0];
 }
 export function sanitize(value: string) {
   return value
@@ -176,7 +187,7 @@ export async function processInbound(
   let fingerprint: string;
   try {
     const content = `${email.text || ""}\n${email.html || ""}`;
-    amountInr = parseInr(content);
+    amountInr = parseInr(content, true);
     fingerprint = giftFingerprint(content);
     if (amountInr !== gift.amountInr)
       throw new ApiError(422, "GIFT_AMOUNT_MISMATCH");
