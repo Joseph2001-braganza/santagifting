@@ -5,8 +5,9 @@ export const itemInput = z.object({
   category: z.string().trim().min(2).max(40).default("A LITTLE WISH"),
   imageUrl: z
     .string()
+    .trim()
     .url()
-    .max(500)
+    .max(2048)
     .refine((v) => v.startsWith("https://"), "Use an HTTPS image URL."),
   targetInr: z
     .number()

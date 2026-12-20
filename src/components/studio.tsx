@@ -12,7 +12,7 @@ import {
 import { Modal } from "./modal";
 import { XLogo } from "./icons";
 import type { Gift, PublicWishlist } from "@/lib/types";
-import { money } from "@/lib/config";
+import { brand, money } from "@/lib/config";
 export function Studio({
   open,
   onClose,
@@ -30,16 +30,18 @@ export function Studio({
     [status, setStatus] = useState("");
   const close = useCallback(onClose, [onClose]);
   const image = `/api/og/${item ? `item/${item.id}` : `wishlist/${wishlist.username}`}?v=${encodeURIComponent(item?.updatedAt || wishlist.updatedAt)}&template=${template}&format=${format}`;
-  const url =
-    typeof window !== "undefined"
-      ? `${window.location.origin}/${item ? `wish/${item.id}` : wishlist.username}`
-      : `/${wishlist.username}`;
+  const url = new URL(
+    item ? `/wish/${item.id}` : `/${wishlist.username}`,
+    brand.url,
+  ).href;
   const featured = item || wishlist.items[0];
   const copy =
     template === "milestone" && featured
       ? `${money(featured.fundedInr)} of kindness and counting. My ${featured.title} wish is ${Math.min(100, Math.round((featured.fundedInr / featured.targetInr) * 100))}% funded. Be a Secret Santa ✨`
       : "A little wish. A little magic. My Secret Santa wishlist is live — send an anonymous Amazon.in e-gift card and make my day ✨";
   async function exportImage(mode: string) {
+    const composer = mode === "x" ? window.open("about:blank", "_blank") : null;
+    if (composer) composer.opener = null;
     setBusy(mode);
     setStatus("");
     try {
@@ -47,7 +49,7 @@ export function Studio({
         if (!r.ok) throw new Error("Could not generate the postcard.");
         return r.blob();
       });
-      if (mode === "copy") {
+      if (mode === "copy" || mode === "x") {
         if (!navigator.clipboard?.write || typeof ClipboardItem === "undefined")
           throw new Error(
             "Image clipboard isn’t supported here. Download your postcard instead.",
@@ -55,7 +57,15 @@ export function Studio({
         await navigator.clipboard.write([
           new ClipboardItem({ "image/png": blob }),
         ]);
-        setStatus("Postcard copied. Ready for a little spotlight.");
+        if (mode === "x" && composer) {
+          composer.location.href = `https://twitter.com/intent/tweet?text=${encodeURIComponent(copy)}&url=${encodeURIComponent(url)}`;
+          setStatus(
+            "Postcard copied. Paste it into your X post with Ctrl+V or ⌘V.",
+          );
+        } else
+          setStatus(
+            "Postcard copied. Paste it into your post with Ctrl+V or ⌘V.",
+          );
       } else {
         const link = document.createElement("a");
         link.href = URL.createObjectURL(blob);
@@ -65,6 +75,7 @@ export function Studio({
         setStatus("Your postcard is ready to share.");
       }
     } catch (e) {
+      composer?.close();
       setStatus((e as Error).message);
     } finally {
       setBusy("");
@@ -145,16 +156,21 @@ export function Studio({
           )}
           Download PNG
         </button>
-        <a
+        <button
           className="btn btn-red"
-          href={`https://twitter.com/intent/tweet?text=${encodeURIComponent(copy)}&url=${encodeURIComponent(url)}`}
-          target="_blank"
-          rel="noopener noreferrer"
+          disabled={!!busy}
+          onClick={() => exportImage("x")}
         >
           <XLogo />
-          Post to X <ArrowUpRight size={15} />
-        </a>
+          {busy === "x" ? "Preparing postcard…" : "Copy postcard & open X"}{" "}
+          <ArrowUpRight size={15} />
+        </button>
       </div>
+      <p className="studio-feedback">
+        To include the postcard on X, choose Copy image and paste it into your
+        post, or download the PNG and attach it. Opening X adds your text and
+        link.
+      </p>
       {status && (
         <p role="status" className="studio-feedback">
           <Check size={14} />

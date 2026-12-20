@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useState } from "react";
 import {
   ArrowUpRight,
   ChevronDown,
@@ -63,6 +64,7 @@ export function WishLetter({
   onGift: (item: Gift) => void;
   onShare: (item: Gift) => void;
 }) {
+  const [imageFailed, setImageFailed] = useState(false);
   const reducedMotion = useReducedMotion();
   const Title = featured ? "h2" : "h3";
   const granted = item.state === "FUNDED_LOCKED";
@@ -100,7 +102,14 @@ export function WishLetter({
           </div>
           <div className="letter-photo">
             <img
-              src={item.imageUrl}
+              src={
+                imageFailed
+                  ? "/images/gift-placeholder.svg"
+                  : item.imageUrl.startsWith("/")
+                    ? item.imageUrl
+                    : `/api/images/${item.id}?v=${encodeURIComponent(item.updatedAt)}`
+              }
+              onError={() => setImageFailed(true)}
               alt={product}
               loading={featured ? "eager" : "lazy"}
             />

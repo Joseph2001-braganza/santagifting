@@ -538,14 +538,18 @@ function OwnerControls({
               {wishAmountStatus(wishAmount)}
             </p>
             <label className="field">
-              Product image URL
+              Product image link
               <input
                 required
                 type="url"
                 name="imageUrl"
-                placeholder="https://images.example.com/your-wish.jpg"
+                placeholder="Paste a direct image link (PNG, WebP, GIF, AVIF or JPG)"
               />
             </label>
+            <p className="muted">
+              Copy the image address, rather than the product page address. We
+              convert supported images automatically; no JPG conversion needed.
+            </p>
             <label className="field">
               Amazon.in product link
               <input
