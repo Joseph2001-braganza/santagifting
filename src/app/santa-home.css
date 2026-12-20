@@ -2591,3 +2591,31 @@
     order: 3;
   }
 }
+
+/* Pagination sits on cream paper, with readable text even when disabled. */
+.santa-home .wish-pagination {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 20px;
+  margin-top: 28px;
+  color: #20382c;
+}
+.santa-home .wish-pagination .btn {
+  color: #20382c;
+  background: #fff5e3;
+  border: 1px solid #536b5d;
+  font-size: 16px;
+  font-weight: 600;
+  min-width: 110px;
+}
+.santa-home .wish-pagination .btn:disabled {
+  color: #536b5d;
+  border-color: #89968b;
+  opacity: 1;
+}
+.santa-home .wish-pagination .btn:hover:not(:disabled) {
+  background: #174a35;
+  color: #fff5e3;
+}

@@ -54,10 +54,12 @@ export function WishLetter({
   featured = false,
   onGift,
   onShare,
+  canShare = false,
 }: {
   item: Gift;
   wishlist: PublicWishlist;
   featured?: boolean;
+  canShare?: boolean;
   onGift: (item: Gift) => void;
   onShare: (item: Gift) => void;
 }) {
@@ -190,14 +192,16 @@ export function WishLetter({
               )}
             </div>
           </details>
-          <button
-            className="letter-share"
-            onClick={() => onShare(item)}
-            aria-label={`Share ${product}`}
-          >
-            <Share2 size={16} />
-            <span>Share wish</span>
-          </button>
+          {canShare && (
+            <button
+              className="letter-share"
+              onClick={() => onShare(item)}
+              aria-label={`Share ${product}`}
+            >
+              <Share2 size={16} />
+              <span>Share wish</span>
+            </button>
+          )}
         </div>
       </div>
     </article>

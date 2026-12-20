@@ -17,10 +17,12 @@ type Filter = "all" | "open" | "granted";
 
 export function SantaHomepage({
   initialBrowse,
+  shareUsername,
   onGift,
   onShare,
 }: {
   initialBrowse?: BrowseWishes;
+  shareUsername?: string | null;
   onGift: (item: Gift) => void;
   onShare: (item: Gift, owner?: PublicWishlist) => void;
 }) {
@@ -120,6 +122,7 @@ export function SantaHomepage({
               item={featured}
               wishlist={featuredLetter.wishlist}
               featured
+              canShare={shareUsername === featuredLetter.wishlist.username}
               onGift={onGift}
               onShare={(item) => onShare(item, featuredLetter.wishlist)}
             />
@@ -184,6 +187,7 @@ export function SantaHomepage({
                 key={item.id}
                 item={item}
                 wishlist={owner}
+                canShare={shareUsername === owner.username}
                 onGift={onGift}
                 onShare={(item) => onShare(item, owner)}
               />
@@ -207,7 +211,7 @@ export function SantaHomepage({
               </div>
             )}
           </div>
-          <nav aria-label="Wish pages" className="invitation-actions">
+          <nav aria-label="Wish pages" className="wish-pagination">
             <button
               className="btn btn-dark-outline"
               disabled={page <= 1}

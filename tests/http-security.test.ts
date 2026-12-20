@@ -77,6 +77,22 @@ test(
         headers: { ...(cookie ? { Cookie: cookie } : {}), ...options.headers },
       });
     try {
+      const sharePath = `/api/share?username=${recipient.username}&itemId=${item.id}`;
+      assert.equal((await request(sharePath)).status, 401);
+      assert.equal((await request(sharePath, senderCookie)).status, 403);
+      const recipientCookie = await cookie(recipient.id);
+      const share = await request(sharePath, recipientCookie);
+      assert.equal(share.status, 200);
+      assert.equal((await share.json()).username, recipient.username);
+      assert.equal(
+        (
+          await request(
+            `/api/share?username=${sender.username}&itemId=${item.id}`,
+            senderCookie,
+          )
+        ).status,
+        404,
+      );
       assert.equal((await request(`/api/items/${item.id}/relay`)).status, 401);
       assert.equal((await request("/api/admin/gifts")).status, 401);
       assert.equal(

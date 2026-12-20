@@ -79,10 +79,41 @@ export function Experience({
   const closeGift = useCallback(() => setGift(null), []),
     closeStudio = useCallback(() => setStudio(false), []);
   const [shareOwner, setShareOwner] = useState<PublicWishlist | null>(null);
-  const openShare = (item?: GiftType, owner?: PublicWishlist) => {
-    setShareOwner(owner || null);
-    setShareItem(item || null);
-    setStudio(true);
+  const [shareUsername, setShareUsername] = useState<string | null>(null);
+  const [shareError, setShareError] = useState("");
+  useEffect(() => {
+    let active = true;
+    fetch("/api/session", { cache: "no-store" })
+      .then((response) => response.json())
+      .then((data) => {
+        if (active)
+          setShareUsername(data.user?.verified ? data.user.username : null);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
+  const openShare = async (item?: GiftType, owner?: PublicWishlist) => {
+    const target = owner || wishlist;
+    if (shareUsername !== target.username) return;
+    setShareError("");
+    try {
+      const params = new URLSearchParams({ username: target.username });
+      if (item) params.set("itemId", item.id);
+      const response = await fetch(`/api/share?${params}`, {
+        cache: "no-store",
+      });
+      if (!response.ok) throw new Error("Sign in to share your own wish.");
+      const owned: PublicWishlist = await response.json();
+      setShareOwner(owned);
+      setShareItem(
+        item ? owned.items.find((value) => value.id === item.id) || null : null,
+      );
+      setStudio(true);
+    } catch (error) {
+      setShareError((error as Error).message);
+    }
   };
   const sum = wishlist.items.reduce((a, i) => a + i.fundedInr, 0);
   const souls = wishlist.items.reduce((a, i) => a + i.contributions.length, 0);
@@ -105,9 +136,11 @@ export function Experience({
         <Header festive />
         <SantaHomepage
           initialBrowse={initialBrowse}
+          shareUsername={shareUsername}
           onGift={setGift}
           onShare={openShare}
         />
+        {shareError && <p role="alert">{shareError}</p>}
         <Footer festive />
         <GiftDrawer item={gift} onClose={closeGift} />
         <Studio
@@ -156,29 +189,32 @@ export function Experience({
               </h1>
               <p>{wishlist.bio}</p>
             </div>
-            <div className="profile-actions">
-              <button className="btn btn-red" onClick={() => openShare()}>
-                <XLogo /> Generate X postcard <ArrowUpRight size={16} />
-              </button>
-              <button
-                className="text-btn"
-                onClick={async () => {
-                  try {
-                    await navigator.clipboard.writeText(
-                      `${window.location.origin}/${wishlist.username}`,
-                    );
-                    setCopied(true);
-                    setTimeout(() => setCopied(false), 2000);
-                  } catch {
-                    setCopied(false);
-                  }
-                }}
-              >
-                {copied ? <Check size={14} /> : <Link2 size={14} />}{" "}
-                {copied ? "Wishlist link copied" : "Copy wishlist link"}
-              </button>
-            </div>
+            {shareUsername === wishlist.username && (
+              <div className="profile-actions">
+                <button className="btn btn-red" onClick={() => openShare()}>
+                  <XLogo /> Generate X postcard <ArrowUpRight size={16} />
+                </button>
+                <button
+                  className="text-btn"
+                  onClick={async () => {
+                    try {
+                      await navigator.clipboard.writeText(
+                        `${window.location.origin}/${wishlist.username}`,
+                      );
+                      setCopied(true);
+                      setTimeout(() => setCopied(false), 2000);
+                    } catch {
+                      setCopied(false);
+                    }
+                  }}
+                >
+                  {copied ? <Check size={14} /> : <Link2 size={14} />}{" "}
+                  {copied ? "Wishlist link copied" : "Copy wishlist link"}
+                </button>
+              </div>
+            )}
           </div>
+          {shareError && <p role="alert">{shareError}</p>}
           <div className="profile-stats">
             <div>
               <b>{money(sum)}</b>
@@ -267,6 +303,7 @@ export function Experience({
                 key={item.id}
                 item={item}
                 wishlist={wishlist}
+                canShare={shareUsername === wishlist.username}
                 onGift={setGift}
                 onShare={openShare}
               />
@@ -298,7 +335,7 @@ export function Experience({
       <Studio
         open={studio}
         onClose={closeStudio}
-        wishlist={wishlist}
+        wishlist={shareOwner || wishlist}
         item={shareItem}
       />
       {dev && <Simulator wishlist={wishlist} onUpdate={refresh} />}
