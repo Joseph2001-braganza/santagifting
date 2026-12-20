@@ -1,5 +1,5 @@
 "use client";
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import {
   ArrowUpRight,
   Check,
@@ -8,6 +8,7 @@ import {
   Image as ImageIcon,
   Loader2,
   Sparkles,
+  Share2,
 } from "lucide-react";
 import { Modal } from "./modal";
 import { XLogo } from "./icons";
@@ -34,11 +35,71 @@ export function Studio({
     item ? `/wish/${item.id}` : `/${wishlist.username}`,
     brand.url,
   ).href;
+  const [nativeSupported, setNativeSupported] = useState(false);
+  const [prepared, setPrepared] = useState<{
+    image: string;
+    file: File;
+  } | null>(null);
+  useEffect(() => {
+    if (!open) return;
+    const controller = new AbortController();
+    const probe = new File([], "postcard.png", { type: "image/png" });
+    const supported =
+      !!navigator.share && !!navigator.canShare?.({ files: [probe] });
+    setNativeSupported(supported);
+    setPrepared(null);
+    if (supported) {
+      fetch(image, { signal: controller.signal })
+        .then(async (response) => {
+          if (!response.ok) throw new Error("Image unavailable");
+          const blob = await response.blob();
+          if (controller.signal.aborted) return;
+          const file = new File([blob], `sleighmail-${wishlist.username}.png`, {
+            type: "image/png",
+          });
+          if (!navigator.canShare({ files: [file] })) {
+            setNativeSupported(false);
+            return;
+          }
+          setPrepared({ image, file });
+        })
+        .catch(() => {
+          if (!controller.signal.aborted) setNativeSupported(false);
+        });
+    }
+    return () => controller.abort();
+  }, [open, image, wishlist.username]);
   const featured = item || wishlist.items[0];
   const copy =
     template === "milestone" && featured
       ? `${money(featured.fundedInr)} of kindness and counting. My ${featured.title} wish is ${Math.min(100, Math.round((featured.fundedInr / featured.targetInr) * 100))}% funded. Be a Secret Santa ✨`
       : "A little wish. A little magic. My Secret Santa wishlist is live — send an anonymous Amazon.in e-gift card and make my day ✨";
+  async function sharePostcard() {
+    if (
+      !prepared ||
+      prepared.image !== image ||
+      !navigator.canShare?.({ files: [prepared.file] })
+    )
+      return;
+    setBusy("share");
+    setStatus("");
+    try {
+      // The file is prepared ahead of time so share() runs during the user's click.
+      await navigator.share({
+        files: [prepared.file],
+        title: "My Christmas wish",
+        text: `${copy} ${url}`,
+      });
+      setStatus("Postcard handed to your selected app. Finish sharing there.");
+    } catch (error) {
+      if ((error as Error).name !== "AbortError")
+        setStatus(
+          "Sharing is unavailable here. Copy the image or download the PNG instead.",
+        );
+    } finally {
+      setBusy("");
+    }
+  }
   async function exportImage(mode: string) {
     setBusy(mode);
     setStatus("");
@@ -135,6 +196,18 @@ export function Studio({
         </span>
       </div>
       <div className="studio-actions">
+        {nativeSupported && (
+          <button
+            className="btn btn-red"
+            disabled={!!busy || prepared?.image !== image}
+            onClick={sharePostcard}
+          >
+            <Share2 size={16} />
+            {prepared?.image !== image
+              ? "Preparing postcard…"
+              : "Share postcard"}
+          </button>
+        )}
         <button
           className="btn btn-outline"
           disabled={!!busy}
@@ -170,8 +243,11 @@ export function Studio({
         </a>
       </div>
       <p className="studio-feedback">
-        First copy the image, then open X and paste it with ⌘V or Ctrl+V. You
-        can also download the PNG and attach it using X’s photo button.
+        {nativeSupported
+          ? "Tap Share postcard and choose X from your device’s share menu. Available apps depend on your device. "
+          : ""}
+        Alternatively, copy the image, open X and paste it with ⌘V or Ctrl+V, or
+        download the PNG and attach it using X’s photo button.
       </p>
       {status && (
         <p role="status" className="studio-feedback">
