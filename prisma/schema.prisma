@@ -117,6 +117,7 @@ model GiftIntent {
   failureCode        String?
   verifiedAt         DateTime?
   forwardedAt        DateTime?
+  senderNotifiedAt   DateTime?
   deliveredAt        DateTime?
   createdAt          DateTime      @default(now())
   updatedAt          DateTime      @updatedAt

@@ -31,3 +31,11 @@ export type PublicWishlist = {
   updatedAt: string;
   items: Gift[];
 };
+
+export type BrowseWishes = {
+  letters: { item: Gift; wishlist: PublicWishlist }[];
+  total: number;
+  page: number;
+  pages: number;
+  counts: Record<"all" | "open" | "granted", number>;
+};

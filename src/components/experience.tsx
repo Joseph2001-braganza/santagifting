@@ -25,14 +25,20 @@ import {
   wishMonth,
 } from "@/lib/wish-policy";
 import { money } from "@/lib/config";
-import type { Gift as GiftType, PublicWishlist } from "@/lib/types";
+import type {
+  BrowseWishes,
+  Gift as GiftType,
+  PublicWishlist,
+} from "@/lib/types";
 export function Experience({
   initial,
+  initialBrowse,
   mode = "home",
   dev = false,
   owner = false,
 }: {
   initial: PublicWishlist;
+  initialBrowse?: BrowseWishes;
   mode?: "home" | "wishlist" | "dashboard";
   dev?: boolean;
   owner?: boolean;
@@ -57,6 +63,7 @@ export function Experience({
     } catch {}
   }, [initial.username]);
   useEffect(() => {
+    if (mode === "home") return;
     const timer = setInterval(() => {
       if (!document.hidden) void refresh();
     }, 4000);
@@ -68,10 +75,12 @@ export function Experience({
       clearInterval(timer);
       document.removeEventListener("visibilitychange", visible);
     };
-  }, [refresh]);
+  }, [refresh, mode]);
   const closeGift = useCallback(() => setGift(null), []),
     closeStudio = useCallback(() => setStudio(false), []);
-  const openShare = (item?: GiftType) => {
+  const [shareOwner, setShareOwner] = useState<PublicWishlist | null>(null);
+  const openShare = (item?: GiftType, owner?: PublicWishlist) => {
+    setShareOwner(owner || null);
     setShareItem(item || null);
     setStudio(true);
   };
@@ -95,7 +104,7 @@ export function Experience({
         </a>
         <Header festive />
         <SantaHomepage
-          wishlist={wishlist}
+          initialBrowse={initialBrowse}
           onGift={setGift}
           onShare={openShare}
         />
@@ -104,7 +113,7 @@ export function Experience({
         <Studio
           open={studio}
           onClose={closeStudio}
-          wishlist={wishlist}
+          wishlist={shareOwner || wishlist}
           item={shareItem}
         />
         {dev && <Simulator wishlist={wishlist} onUpdate={refresh} />}

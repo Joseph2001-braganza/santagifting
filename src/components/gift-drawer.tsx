@@ -307,8 +307,9 @@ export function GiftDrawer({
                 <>
                   <p className="drawer-copy">
                     This address belongs to this gift attempt. Paste it into
-                    Amazon’s recipient email field and choose exactly{" "}
-                    <b>{money(amount)}</b>. Keep this address to yourself.
+                    Amazon’s recipient email field. You selected{" "}
+                    <b>{money(amount)}</b>; the verified Amazon card value
+                    updates the wish’s progress. Keep this address to yourself.
                   </p>
                   <label className="field">
                     THIS GIFT’S PRIVATE RELAY ADDRESS

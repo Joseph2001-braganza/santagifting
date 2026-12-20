@@ -197,8 +197,6 @@ export async function processInbound(
       data: { observedAmountInr: amountInr },
     });
     fingerprint = giftFingerprint(content);
-    if (amountInr !== gift.amountInr)
-      throw new ApiError(422, "GIFT_AMOUNT_MISMATCH");
   } catch (e) {
     await db.giftIntent.updateMany({
       where: { id: gift.id, inboundMessageHash: null },
@@ -215,11 +213,11 @@ export async function processInbound(
       where: {
         id: gift.id,
         contribution: { is: null },
-        amountInr,
         OR: [{ inboundMessageHash: null }, { inboundMessageHash: messageHash }],
       },
       data: {
         inboundMessageHash: messageHash,
+        observedAmountInr: amountInr,
         giftFingerprint: fingerprint,
         verifiedAt: gift.verifiedAt || new Date(),
         status: "FORWARDING",

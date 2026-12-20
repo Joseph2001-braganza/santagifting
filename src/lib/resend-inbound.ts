@@ -1,3 +1,4 @@
+import { notifySenderDelivered } from "./sender-notification";
 import { Webhook } from "svix";
 import { dkimVerify } from "mailauth/lib/dkim/verify";
 import { z } from "zod";
@@ -116,7 +117,7 @@ export async function handleResendEvent(event: unknown) {
     await db.giftIntent.updateMany({
       where: {
         providerMessageId: data.email_id,
-        ...(delivered ? {} : { deliveredAt: null }),
+        deliveredAt: null,
       },
       data: delivered
         ? { status: "DELIVERED", deliveredAt: new Date(), failureCode: null }
@@ -125,6 +126,7 @@ export async function handleResendEvent(event: unknown) {
             failureCode: "PROVIDER_DELIVERY_FAILED",
           },
     });
+    if (delivered) await notifySenderDelivered(data.email_id);
     return { ok: true };
   }
   if (envelope.type !== "email.received") return { ok: true, ignored: true };

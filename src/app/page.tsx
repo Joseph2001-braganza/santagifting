@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { Experience } from "@/components/experience";
-import { getWishlist } from "@/lib/wishlist";
+import { browseWishes } from "@/lib/wishlist";
 import { isDev } from "@/lib/config";
 export const metadata: Metadata = {
   title: { absolute: "SleighMail — Whose Santa will you be?" },
@@ -10,15 +10,15 @@ export const metadata: Metadata = {
 };
 export const dynamic = "force-dynamic";
 export default async function Home() {
-  const wishlist = await getWishlist("aarav");
-  if (!wishlist)
-    return (
-      <main className="setup-message">
-        <h1>The post office is almost ready.</h1>
-        <p>
-          Run <code>npm run setup</code> to bring your little wishes to life.
-        </p>
-      </main>
-    );
-  return <Experience initial={wishlist} dev={isDev()} />;
+  const browse = await browseWishes();
+  const wishlist = browse.letters[0]?.wishlist || {
+    id: "",
+    username: "",
+    name: "Santa",
+    avatar: "",
+    bio: "",
+    updatedAt: new Date().toISOString(),
+    items: [],
+  };
+  return <Experience initial={wishlist} initialBrowse={browse} dev={isDev()} />;
 }

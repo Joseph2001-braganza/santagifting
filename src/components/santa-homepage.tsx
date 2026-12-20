@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   ArrowDown,
   ArrowRight,
@@ -10,50 +10,58 @@ import {
   ShieldCheck,
   ChevronDown,
 } from "lucide-react";
-import type { Gift, PublicWishlist } from "@/lib/types";
+import type { BrowseWishes, Gift, PublicWishlist } from "@/lib/types";
 import { WishLetter } from "./wish-letter";
 
 type Filter = "all" | "open" | "granted";
 
 export function SantaHomepage({
-  wishlist,
+  initialBrowse,
   onGift,
   onShare,
 }: {
-  wishlist: PublicWishlist;
+  initialBrowse?: BrowseWishes;
   onGift: (item: Gift) => void;
-  onShare: (item: Gift) => void;
+  onShare: (item: Gift, owner?: PublicWishlist) => void;
 }) {
-  const [filter, setFilter] = useState<Filter>("all");
-  const featured =
-    wishlist.items.find(
-      (item) =>
-        item.id === "coffee" ||
-        /filter[+ ]coffee|filter[+ ]coffee[+ ]kit/i.test(item.amazonUrl),
-    ) || wishlist.items[0];
-  // Preserve every wish; show another letter first when browsing below the feature.
-  const collection = [
-    ...wishlist.items.filter((item) => item.id !== featured?.id),
-    ...(featured ? [featured] : []),
-  ];
-  const isOpen = (item: Gift) => item.state === "ACTIVE" && !item.manualLocked;
-  const isGranted = (item: Gift) => item.state === "FUNDED_LOCKED";
-  const visible = collection.filter(
-    (item) =>
-      filter === "all" || (filter === "open" ? isOpen(item) : isGranted(item)),
-  );
+  const [filter, setFilter] = useState<Filter>("open");
+  const [page, setPage] = useState(1);
+  const [data, setData] = useState<BrowseWishes | null>(initialBrowse || null);
+  const [error, setError] = useState("");
+  useEffect(() => {
+    let active = true;
+    const load = async () => {
+      try {
+        const response = await fetch(
+          `/api/wishes?filter=${filter}&page=${page}`,
+          { cache: "no-store" },
+        );
+        if (!response.ok) throw new Error();
+        const result = await response.json();
+        if (active) {
+          setData(result);
+          setError("");
+        }
+      } catch {
+        if (active) setError("Could not refresh wishes. Please try again.");
+      }
+    };
+    void load();
+    const timer = setInterval(() => {
+      if (!document.hidden) void load();
+    }, 10000);
+    return () => {
+      active = false;
+      clearInterval(timer);
+    };
+  }, [filter, page]);
+  const visible = data?.letters || [];
+  const featuredLetter = visible[0];
+  const featured = featuredLetter?.item;
   const filters: { id: Filter; label: string; count: number }[] = [
-    { id: "all", label: "All wishes", count: collection.length },
-    {
-      id: "open",
-      label: "Open wishes",
-      count: collection.filter(isOpen).length,
-    },
-    {
-      id: "granted",
-      label: "Granted",
-      count: collection.filter(isGranted).length,
-    },
+    { id: "all", label: "All wishes", count: data?.counts.all || 0 },
+    { id: "open", label: "Open wishes", count: data?.counts.open || 0 },
+    { id: "granted", label: "Granted", count: data?.counts.granted || 0 },
   ];
   return (
     <main id="main-content" tabIndex={-1}>
@@ -110,14 +118,15 @@ export function SantaHomepage({
             />
             <WishLetter
               item={featured}
-              wishlist={wishlist}
+              wishlist={featuredLetter.wishlist}
               featured
               onGift={onGift}
-              onShare={onShare}
+              onShare={(item) => onShare(item, featuredLetter.wishlist)}
             />
             <p className="envelope-caption">
-              TO SANTA <span>·</span> FROM {wishlist.name.toUpperCase()}{" "}
-              <span>·</span> VIA SLEIGHMAIL
+              TO SANTA <span>·</span> FROM{" "}
+              {featuredLetter.wishlist.name.toUpperCase()} <span>·</span> VIA
+              SLEIGHMAIL
             </p>
           </div>
         )}
@@ -148,7 +157,11 @@ export function SantaHomepage({
                 <button
                   key={tab.id}
                   aria-pressed={filter === tab.id}
-                  onClick={() => setFilter(tab.id)}
+                  onClick={() => {
+                    setFilter(tab.id);
+                    setPage(1);
+                    setData(null);
+                  }}
                 >
                   {tab.label} <span>{tab.count}</span>
                 </button>
@@ -163,17 +176,20 @@ export function SantaHomepage({
             {filter === "all" ? "" : filter === "open" ? "open " : "granted "}
             wishes shown.
           </p>
+          <p>Recent activity first · Six wishes per page</p>
+          {error && <p role="alert">{error}</p>}
           <div className="christmas-letter-grid">
-            {visible.map((item) => (
+            {visible.map(({ item, wishlist: owner }) => (
               <WishLetter
                 key={item.id}
                 item={item}
-                wishlist={wishlist}
+                wishlist={owner}
                 onGift={onGift}
-                onShare={onShare}
+                onShare={(item) => onShare(item, owner)}
               />
             ))}
-            {visible.length === 0 && (
+            {!data && !error && <p role="status">Loading wishes…</p>}
+            {data && visible.length === 0 && (
               <div className="letter-empty">
                 <Mail size={28} />
                 <h3>No letters in this tray yet.</h3>
@@ -191,6 +207,31 @@ export function SantaHomepage({
               </div>
             )}
           </div>
+          <nav aria-label="Wish pages" className="invitation-actions">
+            <button
+              className="btn btn-dark-outline"
+              disabled={page <= 1}
+              onClick={() => {
+                setPage(page - 1);
+                setData(null);
+              }}
+            >
+              Previous
+            </button>
+            <span>
+              Page {page} of {data?.pages || page}
+            </span>
+            <button
+              className="btn btn-dark-outline"
+              disabled={!data || page >= data.pages}
+              onClick={() => {
+                setPage(page + 1);
+                setData(null);
+              }}
+            >
+              Next
+            </button>
+          </nav>
           <div className="post-office-receipt">
             <ShieldCheck size={18} />
             <p>
@@ -259,8 +300,7 @@ export function SantaHomepage({
           <div className="counter-intro">
             <p className="post-office-eyebrow">BEFORE YOU POST</p>
             <h2 id="counter-title">
-              A few things{" "}
-              <br />
+              A few things <br />
               <em>worth knowing.</em>
             </h2>
             <p>

@@ -15,7 +15,8 @@ import {
 import { db } from "../src/lib/db";
 import { createGiftIntent } from "../src/lib/gift-intents";
 import { giftIntentInput } from "../src/lib/gift-intents";
-import { getWishlist } from "../src/lib/wishlist";
+import { notifySenderDelivered } from "../src/lib/sender-notification";
+import { browseWishes, getWishlist } from "../src/lib/wishlist";
 import { encrypt, hash, opaqueCode, passwordHash } from "../src/lib/crypto";
 
 test("amount parsing handles Indian grouping, HTML and rejects ambiguity", () => {
@@ -156,7 +157,7 @@ test("verified sender mapping, amount checking, duplicate cards and delivery ret
       createGiftIntent(sender, { ...input(), itemId: "coffee' OR 1=1 --" }),
       /Wish not found/,
     );
-    const firstInput = input();
+    const firstInput = { ...input(), amountInr: 250 };
     const [first, repeated] = await Promise.all([
       createGiftIntent(sender, firstInput),
       createGiftIntent(sender, firstInput),
@@ -176,16 +177,6 @@ test("verified sender mapping, amount checking, duplicate cards and delivery ret
       processInbound(spam, forwarder),
       /DKIM_VERIFICATION_FAILED/,
     );
-    await assert.rejects(
-      processInbound(make(first.relayCode, 250), forwarder),
-      /GIFT_AMOUNT_MISMATCH/,
-    );
-    assert.equal(forwards, 0);
-    assert.equal(
-      (await db.giftIntent.findUniqueOrThrow({ where: { id: first.id } }))
-        .status,
-      "NEEDS_REVIEW",
-    );
     const receipt = make(first.relayCode);
     receipt.html = `<p>You’ve received a ₹500.00 Amazon Pay Gift Card.</p><p>${receipt.text}</p><p>Terms limit: INR 10,000</p>`;
     receipt.text = "Please view this email in an HTML-capable email client.";
@@ -201,6 +192,8 @@ test("verified sender mapping, amount checking, duplicate cards and delivery ret
       where: { id: first.id },
     });
     assert.equal(forwarded.status, "FORWARDED");
+    assert.equal(forwarded.amountInr, 250);
+    assert.equal(forwarded.observedAmountInr, 500);
     assert(forwarded.verifiedAt);
     assert(forwarded.forwardedAt);
     const replay = {
@@ -248,6 +241,74 @@ test("verified sender mapping, amount checking, duplicate cards and delivery ret
     assert.equal(funded.contributions.length, 2);
     assert(funded.contributions.every((c) => c.senderAlias === "Secret Santa"));
     assert(funded.contributions.every((c) => !c.message.includes("<script>")));
+    await db.wishlistItem.createMany({
+      data: Array.from({ length: 7 }, (_, index) => ({
+        wishlistId: owner.wishlist!.id,
+        title: `Page test ${index}`,
+        category: "TEST",
+        targetInr: 10,
+        note: "Test",
+        amazonUrl: "https://www.amazon.in/",
+        imageUrl: "/images/keyboard.svg",
+        relayCode: opaqueCode(),
+        updatedAt: new Date(Date.now() + 60000 + index),
+      })),
+    });
+    const firstPage = await browseWishes("open", 1);
+    const secondPage = await browseWishes("open", 2);
+    assert.equal(firstPage.letters.length, 6);
+    assert(
+      firstPage.letters.every(
+        (letter) => letter.item.state === "ACTIVE" && !letter.item.manualLocked,
+      ),
+    );
+    assert(
+      !secondPage.letters.some((letter) =>
+        firstPage.letters.some((first) => first.item.id === letter.item.id),
+      ),
+    );
+    assert.equal(firstPage.letters[0].item.title, "Page test 6");
+    const browse = await browseWishes("granted");
+    assert(browse.letters.length <= 6);
+    const browseJson = JSON.stringify(browse);
+    assert(!browseJson.includes(owner.emailEncrypted));
+    assert(!browseJson.includes(first.relayCode));
+    const oldKey = process.env.RESEND_API_KEY;
+    const oldFrom = process.env.FORWARD_FROM;
+    process.env.RESEND_API_KEY = "test-key";
+    process.env.FORWARD_FROM = "gifts@example.com";
+    let notices = 0;
+    const mockSend: typeof fetch = async (_url, init) => {
+      const body = JSON.parse(String(init?.body));
+      assert.equal(body.to, `s_${id}@example.com`);
+      assert(!body.text.includes("Claim code"));
+      assert(!body.text.includes(`${id}@example.com`));
+      notices++;
+      return Response.json({ id: "notice" });
+    };
+    try {
+      await notifySenderDelivered("provider-second", mockSend);
+      assert.equal(notices, 0);
+      await db.giftIntent.update({
+        where: { id: second.id },
+        data: { deliveredAt: new Date() },
+      });
+      await assert.rejects(
+        notifySenderDelivered(
+          "provider-second",
+          async () => new Response(null, { status: 503 }),
+        ),
+        /SENDER_NOTIFICATION_FAILED/,
+      );
+      await notifySenderDelivered("provider-second", mockSend);
+      await notifySenderDelivered("provider-second", mockSend);
+      assert.equal(notices, 1);
+    } finally {
+      if (oldKey === undefined) delete process.env.RESEND_API_KEY;
+      else process.env.RESEND_API_KEY = oldKey;
+      if (oldFrom === undefined) delete process.env.FORWARD_FROM;
+      else process.env.FORWARD_FROM = oldFrom;
+    }
     const publicWish = JSON.stringify(await getWishlist(id));
     for (const secret of [
       sender.id,
