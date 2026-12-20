@@ -2,7 +2,7 @@ import { ImageResponse } from "next/og";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import type { PublicWishlist, Gift } from "./types";
-import { money } from "./config";
+import { brand, money } from "./config";
 import { postcardPhoto } from "./images";
 export async function postcardImage(
   w: PublicWishlist,
@@ -248,7 +248,9 @@ export async function postcardImage(
           letterSpacing: 1,
         }}
       >
-        <span>sleighmail.in/{w.username}</span>
+        <span>
+          {new URL(brand.url).host}/{w.username}
+        </span>
         <span>SEND A LITTLE JOY ↗</span>
       </div>
     </div>,

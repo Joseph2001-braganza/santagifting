@@ -40,33 +40,32 @@ export function Studio({
       ? `${money(featured.fundedInr)} of kindness and counting. My ${featured.title} wish is ${Math.min(100, Math.round((featured.fundedInr / featured.targetInr) * 100))}% funded. Be a Secret Santa ✨`
       : "A little wish. A little magic. My Secret Santa wishlist is live — send an anonymous Amazon.in e-gift card and make my day ✨";
   async function exportImage(mode: string) {
-    const composer = mode === "x" ? window.open("about:blank", "_blank") : null;
-    if (composer) composer.opener = null;
     setBusy(mode);
     setStatus("");
     try {
-      const blob = await fetch(image).then((r) => {
-        if (!r.ok) throw new Error("Could not generate the postcard.");
-        return r.blob();
+      const imageBlob = fetch(image).then((response) => {
+        if (!response.ok) throw new Error("Could not generate the postcard.");
+        return response.blob();
       });
-      if (mode === "copy" || mode === "x") {
-        if (!navigator.clipboard?.write || typeof ClipboardItem === "undefined")
+      if (mode === "copy") {
+        if (
+          !navigator.clipboard?.write ||
+          typeof ClipboardItem === "undefined"
+        ) {
+          void imageBlob.catch(() => {});
           throw new Error(
-            "Image clipboard isn’t supported here. Download your postcard instead.",
+            "Image copying is unavailable. Download the PNG, then attach it in X.",
           );
-        await navigator.clipboard.write([
-          new ClipboardItem({ "image/png": blob }),
-        ]);
-        if (mode === "x" && composer) {
-          composer.location.href = `https://twitter.com/intent/tweet?text=${encodeURIComponent(copy)}&url=${encodeURIComponent(url)}`;
-          setStatus(
-            "Postcard copied. Paste it into your X post with Ctrl+V or ⌘V.",
-          );
-        } else
-          setStatus(
-            "Postcard copied. Paste it into your post with Ctrl+V or ⌘V.",
-          );
+        }
+        // Request clipboard access during the click, before awaiting the image.
+        // Keep this tab focused; opening another tab first makes Chrome reject it.
+        const clipboardItem = new ClipboardItem({ "image/png": imageBlob });
+        await navigator.clipboard.write([clipboardItem]);
+        setStatus(
+          "Image copied. Click Open X, then paste with ⌘V (Mac) or Ctrl+V (Windows).",
+        );
       } else {
+        const blob = await imageBlob;
         const link = document.createElement("a");
         link.href = URL.createObjectURL(blob);
         link.download = `sleighmail-${wishlist.username}-${template}.png`;
@@ -75,8 +74,12 @@ export function Studio({
         setStatus("Your postcard is ready to share.");
       }
     } catch (e) {
-      composer?.close();
-      setStatus((e as Error).message);
+      const error = e as Error;
+      setStatus(
+        error.name === "NotAllowedError"
+          ? "Your browser blocked image copying. Allow clipboard access for this site, or download the PNG and attach it in X."
+          : error.message,
+      );
     } finally {
       setBusy("");
     }
@@ -156,20 +159,19 @@ export function Studio({
           )}
           Download PNG
         </button>
-        <button
+        <a
           className="btn btn-red"
-          disabled={!!busy}
-          onClick={() => exportImage("x")}
+          href={`https://twitter.com/intent/tweet?text=${encodeURIComponent(copy)}&url=${encodeURIComponent(url)}`}
+          target="_blank"
+          rel="noopener noreferrer"
         >
           <XLogo />
-          {busy === "x" ? "Preparing postcard…" : "Copy postcard & open X"}{" "}
-          <ArrowUpRight size={15} />
-        </button>
+          Open X <ArrowUpRight size={15} />
+        </a>
       </div>
       <p className="studio-feedback">
-        To include the postcard on X, choose Copy image and paste it into your
-        post, or download the PNG and attach it. Opening X adds your text and
-        link.
+        First copy the image, then open X and paste it with ⌘V or Ctrl+V. You
+        can also download the PNG and attach it using X’s photo button.
       </p>
       {status && (
         <p role="status" className="studio-feedback">
