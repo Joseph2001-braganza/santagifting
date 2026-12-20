@@ -175,8 +175,9 @@ export async function processInbound(
   let amountInr: number;
   let fingerprint: string;
   try {
-    amountInr = parseInr(email.text || email.html || "");
-    fingerprint = giftFingerprint(email.text || email.html || "");
+    const content = `${email.text || ""}\n${email.html || ""}`;
+    amountInr = parseInr(content);
+    fingerprint = giftFingerprint(content);
     if (amountInr !== gift.amountInr)
       throw new ApiError(422, "GIFT_AMOUNT_MISMATCH");
   } catch (e) {

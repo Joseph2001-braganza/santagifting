@@ -138,7 +138,10 @@ test("verified sender mapping, amount checking, duplicate cards and delivery ret
   const forwarder: EmailForwarder = {
     async forward(value) {
       assert.equal(value.to, `${id}@example.com`);
-      assert.match(value.email.text, /Claim code/);
+      assert.match(
+        `${value.email.text} ${value.email.html || ""}`,
+        /Claim code/,
+      );
       forwards++;
       return { id: randomUUID() };
     },
@@ -184,6 +187,8 @@ test("verified sender mapping, amount checking, duplicate cards and delivery ret
       "NEEDS_REVIEW",
     );
     const receipt = make(first.relayCode);
+    receipt.html = `<p>You’ve received a ₹500.00 Amazon Pay Gift Card.</p><p>${receipt.text}</p><p>Terms limit: INR 10,000</p>`;
+    receipt.text = "Please view this email in an HTML-capable email client.";
     await processInbound(receipt, forwarder);
     await processInbound(receipt, forwarder);
     assert.equal(forwards, 1);
