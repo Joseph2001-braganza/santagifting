@@ -112,6 +112,8 @@ model GiftIntent {
   inboundMessageHash String?       @unique
   giftFingerprint    String?       @unique
   providerMessageId  String?       @unique
+  observedAmountInr  Int?
+  archivedAt         DateTime?
   failureCode        String?
   verifiedAt         DateTime?
   forwardedAt        DateTime?

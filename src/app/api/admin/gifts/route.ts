@@ -7,6 +7,7 @@ export async function GET(req: Request) {
       await adminLedger({
         status: url.searchParams.get("status") || undefined,
         after: url.searchParams.get("after") || undefined,
+        archived: url.searchParams.get("archived") || undefined,
       }),
       { headers: { "Cache-Control": "private, no-store" } },
     );

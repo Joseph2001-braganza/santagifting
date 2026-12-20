@@ -884,3 +884,25 @@ body {
     padding: 22px;
   }
 }
+.santa-home .admin-gift-controls {
+  min-width: 240px;
+  max-width: 310px;
+}
+.santa-home .admin-gift-controls summary {
+  cursor: pointer;
+  padding: 12px;
+  border: 1px solid #526151;
+  border-radius: 4px;
+}
+.santa-home .admin-gift-controls > div {
+  display: grid;
+  gap: 14px;
+  padding-top: 16px;
+}
+.santa-home .admin-gift-controls p {
+  font-size: 13px;
+  line-height: 1.6;
+}
+.santa-home .admin-gift-controls .btn {
+  white-space: normal;
+}

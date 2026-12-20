@@ -1,3 +1,4 @@
+import { AdminGiftControls } from "@/components/admin-gift-controls";
 import Link from "next/link";
 import { redirect, notFound } from "next/navigation";
 import { currentUser } from "@/lib/auth";
@@ -14,7 +15,7 @@ export const metadata = {
 export default async function Admin({
   searchParams,
 }: {
-  searchParams: Promise<{ status?: string; after?: string }>;
+  searchParams: Promise<{ status?: string; after?: string; archived?: string }>;
 }) {
   const user = await currentUser();
   if (!user) redirect("/auth?mode=login&next=/admin");
@@ -61,6 +62,15 @@ export default async function Admin({
               ))}
             </select>
           </label>
+          <label>
+            <input
+              type="checkbox"
+              name="archived"
+              value="true"
+              defaultChecked={query.archived === "true"}
+            />
+            Archived entries
+          </label>
           <button className="btn btn-red">Filter ledger</button>
           <Link href="/dashboard">My dashboard</Link>
         </form>
@@ -76,6 +86,7 @@ export default async function Admin({
                 <th>Amount</th>
                 <th>Status</th>
                 <th>Recorded</th>
+                <th>Admin actions</th>
               </tr>
             </thead>
             <tbody>
@@ -103,7 +114,13 @@ export default async function Admin({
                     <small className="ledger-reference">{gift.id}</small>
                   </td>
                   <td>
-                    <strong>{money(gift.amountInr)}</strong>
+                    <strong>{money(gift.amountInr)} expected</strong>
+                    {gift.observedAmountInr !== null && (
+                      <small>
+                        {money(gift.observedAmountInr)} read from authenticated
+                        email
+                      </small>
+                    )}
                     <small>
                       {gift.contribution
                         ? `${money(gift.contribution.amountInr)} verified`
@@ -144,6 +161,22 @@ export default async function Admin({
                       })}{" "}
                       IST
                     </small>
+                  </td>
+                  <td>
+                    <AdminGiftControls
+                      id={gift.id}
+                      amount={gift.amountInr}
+                      observed={gift.observedAmountInr}
+                      updatedAt={gift.updatedAt.toISOString()}
+                      editable={
+                        !gift.contribution &&
+                        !gift.verifiedAt &&
+                        !gift.forwardedAt &&
+                        ["AWAITING_EMAIL", "NEEDS_REVIEW"].includes(gift.status)
+                      }
+                      mismatch={gift.failureCode === "GIFT_AMOUNT_MISMATCH"}
+                      archived={!!gift.archivedAt}
+                    />
                   </td>
                 </tr>
               ))}

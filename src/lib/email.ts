@@ -188,6 +188,14 @@ export async function processInbound(
   try {
     const content = `${email.text || ""}\n${email.html || ""}`;
     amountInr = parseInr(content, true);
+    await db.giftIntent.updateMany({
+      where: {
+        id: gift.id,
+        inboundMessageHash: null,
+        contribution: { is: null },
+      },
+      data: { observedAmountInr: amountInr },
+    });
     fingerprint = giftFingerprint(content);
     if (amountInr !== gift.amountInr)
       throw new ApiError(422, "GIFT_AMOUNT_MISMATCH");
@@ -207,6 +215,7 @@ export async function processInbound(
       where: {
         id: gift.id,
         contribution: { is: null },
+        amountInr,
         OR: [{ inboundMessageHash: null }, { inboundMessageHash: messageHash }],
       },
       data: {

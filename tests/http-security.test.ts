@@ -95,6 +95,30 @@ test(
         (await request(`/gifts/${gift.id}`, senderCookie)).status,
         200,
       );
+      assert.equal(
+        (
+          await request(`/api/admin/gifts/${gift.id}`, senderCookie, {
+            method: "PATCH",
+            headers: { Origin: url.origin, "Content-Type": "application/json" },
+            body: JSON.stringify({
+              action: "correct_amount",
+              amountInr: 15,
+              reason: "Not allowed",
+              updatedAt: gift.updatedAt.toISOString(),
+            }),
+          })
+        ).status,
+        403,
+      );
+      assert.equal(
+        (
+          await request(`/api/admin/gifts/${gift.id}/notify`, senderCookie, {
+            method: "POST",
+            headers: { Origin: url.origin },
+          })
+        ).status,
+        403,
+      );
       const own = await request(`/api/gifts/${gift.id}`, senderCookie);
       assert.equal(own.status, 200);
       const ownData = await own.json();

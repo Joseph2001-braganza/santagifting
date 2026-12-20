@@ -11,23 +11,34 @@ export const giftStatuses = [
   "DELIVERY_FAILED",
   "NEEDS_REVIEW",
 ] as const;
-export async function adminLedger(query: { status?: string; after?: string }) {
+export async function adminLedger(query: {
+  status?: string;
+  after?: string;
+  archived?: string;
+}) {
   const admin = await requireAdmin();
   await consumeRateLimit(`admin-ledger:${admin.id}`, 60);
   const input = z
     .object({
       status: z.enum(giftStatuses).optional(),
       after: z.string().max(100).optional(),
+      archived: z.enum(["true"]).optional(),
     })
     .parse(query);
   const records = await db.giftIntent.findMany({
-    where: input.status ? { status: input.status } : {},
+    where: {
+      ...(input.status ? { status: input.status } : {}),
+      archivedAt: input.archived ? { not: null } : null,
+    },
     orderBy: [{ createdAt: "desc" }, { id: "desc" }],
     take: 51,
     ...(input.after ? { cursor: { id: input.after }, skip: 1 } : {}),
     select: {
       id: true,
       amountInr: true,
+      observedAmountInr: true,
+      archivedAt: true,
+      updatedAt: true,
       anonymous: true,
       status: true,
       failureCode: true,
