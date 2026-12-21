@@ -2,6 +2,11 @@ import { lookup } from "node:dns/promises";
 import { request } from "node:https";
 import ipaddr from "ipaddr.js";
 import sharp from "sharp";
+import { imageWork } from "./image-work";
+
+// Avoid retaining native pixel buffers and large thread pools on the small instance.
+sharp.cache(false);
+sharp.concurrency(1);
 
 const MAX_BYTES = 5 * 1024 * 1024;
 export function publicImageAddress(address: string) {
@@ -23,6 +28,9 @@ export function imageTarget(input: string) {
   return target;
 }
 export async function jpegImage(bytes: Buffer) {
+  return imageWork.transforms.run(() => convertJpeg(bytes));
+}
+async function convertJpeg(bytes: Buffer) {
   const image = sharp(bytes, { limitInputPixels: 16000000, animated: false });
   const metadata = await image.metadata();
   if (
@@ -107,22 +115,18 @@ async function download(
     req.end();
   });
 }
-const cache = new Map<string, { bytes: Buffer; expires: number }>();
 export async function productJpeg(url: string) {
-  const cached = cache.get(url);
-  if (cached && cached.expires > Date.now()) return cached.bytes;
-  let target = imageTarget(url);
-  const signal = AbortSignal.timeout(10000);
-  for (let redirects = 0; redirects <= 3; redirects++) {
-    const result = await download(target, signal);
-    if ("redirect" in result) {
-      target = imageTarget(new URL(result.redirect, target).href);
-      continue;
+  return imageWork.products.get(url, async () => {
+    let target = imageTarget(url);
+    const signal = AbortSignal.timeout(10000);
+    for (let redirects = 0; redirects <= 3; redirects++) {
+      const result = await download(target, signal);
+      if ("redirect" in result) {
+        target = imageTarget(new URL(result.redirect, target).href);
+        continue;
+      }
+      return jpegImage(result.bytes);
     }
-    const bytes = await jpegImage(result.bytes);
-    if (cache.size >= 32) cache.delete(cache.keys().next().value!);
-    cache.set(url, { bytes, expires: Date.now() + 600000 });
-    return bytes;
-  }
-  throw new Error("Too many image redirects.");
+    throw new Error("Too many image redirects.");
+  });
 }

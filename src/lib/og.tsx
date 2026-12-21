@@ -1,10 +1,12 @@
+import { imageWork, ImageBusyError } from "./image-work";
+import { hash } from "./crypto";
 import { ImageResponse } from "next/og";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import type { PublicWishlist, Gift } from "./types";
 import { brand, money } from "./config";
 import { postcardPhoto } from "./images";
-export async function postcardImage(
+async function renderPostcard(
   w: PublicWishlist,
   item: Gift | undefined,
   request: Request,
@@ -266,4 +268,42 @@ export async function postcardImage(
       headers: { "Cache-Control": "public, max-age=0, must-revalidate" },
     },
   );
+}
+
+export async function postcardImage(
+  w: PublicWishlist,
+  item: Gift | undefined,
+  request: Request,
+) {
+  const params = new URL(request.url).searchParams;
+  const key = hash(
+    JSON.stringify({
+      w,
+      item,
+      portrait: params.get("format") === "portrait",
+      milestone: params.get("template") === "milestone",
+    }),
+  );
+  let bytes: Buffer;
+  try {
+    bytes = await imageWork.postcards.get(key, async () => {
+      const response = await renderPostcard(w, item, request);
+      // ImageResponse streams its expensive render: consume it before releasing the slot.
+      return Buffer.from(await response.arrayBuffer());
+    });
+  } catch (error) {
+    if (error instanceof ImageBusyError)
+      return new Response(null, {
+        status: 503,
+        headers: { "Retry-After": "5" },
+      });
+    throw error;
+  }
+  return new Response(new Uint8Array(bytes), {
+    headers: {
+      "Content-Type": "image/png",
+      "Cache-Control": "public, max-age=60",
+      "X-Content-Type-Options": "nosniff",
+    },
+  });
 }
